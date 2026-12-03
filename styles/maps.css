@@ -1,0 +1,781 @@
+/* ============ Maxicze's Interactive Maps ============ */
+
+/* ---------- Leaflet inside Foundry ---------- */
+.imaps-window .leaflet-container,
+#imaps-scene-layer.leaflet-container {
+  font: 13px/1.4 var(--font-body, "Signika"), sans-serif;
+  background: #d4dadc;
+  color: #222;
+}
+.imaps-window .leaflet-container a,
+#imaps-scene-layer a {
+  color: #0078a8;
+  text-shadow: none;
+}
+.imaps-window .leaflet-bar a,
+#imaps-scene-layer .leaflet-bar a {
+  color: #222;
+  background: #fff;
+}
+.imaps-window .leaflet-bar a:hover,
+#imaps-scene-layer .leaflet-bar a:hover {
+  background: #f0f0f0;
+}
+.leaflet-container img.leaflet-tile,
+.leaflet-container .leaflet-image-layer {
+  border: none;
+  max-width: none !important;
+}
+.leaflet-control-attribution {
+  font-size: 11px;
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  color: #222;
+}
+.leaflet-container input,
+.leaflet-container select {
+  color: #222;
+  background: #fff;
+}
+
+/* ---------- Window layout ---------- */
+.imaps-window .window-content {
+  padding: 0;
+  overflow: hidden;
+}
+.imaps-layout {
+  display: flex;
+  height: 100%;
+  width: 100%;
+}
+.imaps-map {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+.imaps-panel {
+  flex: 0 0 320px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border, #555);
+  min-height: 0;
+}
+.imaps-tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--color-border, #555);
+}
+.imaps-tabs a {
+  flex: 1;
+  text-align: center;
+  padding: 8px 4px;
+  cursor: pointer;
+  opacity: 0.7;
+  border-bottom: 2px solid transparent;
+}
+.imaps-tabs a.active {
+  opacity: 1;
+  border-bottom-color: var(--color-warm-2, #ff6400);
+  font-weight: bold;
+}
+.imaps-pane {
+  display: none;
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 10px 16px;
+  min-height: 0;
+}
+.imaps-pane.active {
+  display: block;
+}
+.imaps-pane h4 {
+  margin: 14px 0 6px;
+  border-bottom: 1px solid var(--color-border, #555);
+}
+.imaps-pane button {
+  width: 100%;
+  margin: 3px 0;
+}
+.imaps-pane .hint,
+.imaps-help {
+  font-size: 12px;
+  opacity: 0.75;
+  margin: 2px 0 8px;
+}
+.imaps-pane .form-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.imaps-pane .form-group > label {
+  flex: 0 0 42%;
+}
+.imaps-pane .form-group.stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+.imaps-pane .form-group.stacked > label {
+  flex: none;
+}
+.imaps-pane .form-group input[type="range"],
+.imaps-pane .form-group select {
+  flex: 1;
+}
+.imaps-pane textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+.imaps-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.imaps-buttons button {
+  flex: 1 1 40%;
+  width: auto;
+}
+.imaps-pane button.danger,
+.imaps-sidebar button.danger {
+  color: #fff;
+  background: #a52a2a;
+}
+.imaps-inline {
+  display: flex;
+  gap: 4px;
+}
+.imaps-inline button {
+  flex: 0 0 34px;
+  width: 34px;
+  margin: 0;
+}
+.muted {
+  opacity: 0.6;
+  font-style: italic;
+}
+
+/* ---------- Layers list ---------- */
+.imaps-layers {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+}
+.imaps-layer {
+  border: 1px solid var(--color-border, #555);
+  border-radius: 6px;
+  margin-bottom: 6px;
+  overflow: hidden;
+}
+.imaps-layer.active {
+  border-color: var(--color-warm-2, #ff6400);
+  box-shadow: 0 0 0 1px var(--color-warm-2, #ff6400);
+}
+.imaps-layer-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  background: rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+.imaps-layer-head input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+}
+.imaps-layer-head input[type="color"] {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.imaps-layer-head input[type="radio"] {
+  margin: 0;
+}
+.imaps-layer-head a {
+  flex: none;
+  width: 18px;
+  text-align: center;
+}
+.imaps-layer-head a.warn {
+  color: #d9534f;
+}
+.imaps-layer-head a.disabled {
+  opacity: 0.25;
+  pointer-events: none;
+}
+.imaps-layer-name {
+  flex: 1;
+}
+.imaps-count {
+  opacity: 0.6;
+  font-size: 12px;
+}
+.imaps-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.4);
+  vertical-align: middle;
+}
+.imaps-quick-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px dashed var(--color-border, #555);
+}
+.imaps-quick-label {
+  font-weight: bold;
+  margin-right: 2px;
+}
+.imaps-quick-add a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid var(--color-border, #555);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.imaps-quick-add a:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.imaps-quick-add a.drawing {
+  background: var(--color-warm-2, #ff6400);
+  color: #fff;
+  border-color: transparent;
+}
+.imaps-continuous {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  margin-left: auto;
+}
+.imaps-feats {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.imaps-feats li {
+  padding: 3px 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.imaps-feat {
+  cursor: pointer;
+}
+.imaps-feat:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.imaps-feat.selected {
+  background: rgba(255, 100, 0, 0.2);
+}
+.imaps-feat i {
+  width: 16px;
+  text-align: center;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+}
+.imaps-add-layer {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.imaps-add-layer input {
+  flex: 1;
+}
+.imaps-add-layer button {
+  flex: none;
+  width: auto;
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* ---------- Feature editor ---------- */
+.imaps-feature h3 {
+  margin: 4px 0 8px;
+  border: none;
+}
+.imaps-icons {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 3px;
+}
+.imaps-icons a {
+  text-align: center;
+  padding: 5px 0;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.imaps-icons a:hover {
+  border-color: var(--color-border, #555);
+}
+.imaps-icons a.active {
+  background: var(--color-warm-2, #ff6400);
+  color: #fff;
+}
+.imaps-link-drop {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px dashed var(--color-border, #555);
+  border-radius: 4px;
+}
+.imaps-link-drop a {
+  cursor: pointer;
+}
+.imaps-overlays {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.imaps-overlays label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* ---------- Markers & labels ---------- */
+.imaps-pin {
+  background: none;
+  border: none;
+}
+.imaps-pin-body {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 26px;
+  height: 26px;
+  background: var(--pin, #e6194b);
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.imaps-pin-body i {
+  transform: rotate(45deg);
+  color: #fff;
+  font-size: 12px;
+}
+.imaps-selected .imaps-pin-body,
+path.imaps-selected {
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 5px #ffb300);
+}
+.leaflet-tooltip.imaps-label {
+  background: rgba(255, 255, 255, 0.85);
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  font-weight: bold;
+  color: #111;
+  padding: 1px 6px;
+}
+.leaflet-tooltip.imaps-hover {
+  color: #111;
+}
+.imaps-popup h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  border: none;
+  color: #111;
+}
+.imaps-popup .imaps-desc {
+  max-height: 260px;
+  overflow-y: auto;
+  margin-bottom: 6px;
+}
+.imaps-popup button {
+  width: 100%;
+  color: #222;
+}
+
+/* ---------- Map controls ---------- */
+.imaps-search {
+  background: #fff;
+  width: 260px;
+}
+.imaps-search input {
+  width: 100%;
+  border: none;
+  height: 30px;
+  padding: 0 8px;
+  color: #222;
+  background: #fff;
+}
+.imaps-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.imaps-results li {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 5px 8px;
+  border-top: 1px solid #eee;
+  cursor: pointer;
+  font-size: 12px;
+  color: #222;
+}
+.imaps-results li span {
+  flex: 1;
+}
+.imaps-results li:hover {
+  background: #f2f2f2;
+}
+.imaps-add-result {
+  color: #c0392b !important;
+  padding: 0 4px;
+}
+.imaps-base-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  padding: 2px 6px;
+  color: #222;
+}
+.imaps-base-switch select {
+  border: none;
+  height: 26px;
+}
+.leaflet-control-layers {
+  color: #222;
+}
+.leaflet-control-layers label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.imaps-ctx {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 170px;
+}
+.imaps-ctx a {
+  cursor: pointer;
+  padding: 3px 4px;
+  border-radius: 3px;
+  color: #222 !important;
+}
+.imaps-ctx a:hover {
+  background: #eee;
+}
+.imaps-ctx-wrap .leaflet-popup-content {
+  margin: 8px 10px;
+}
+.imaps-gm a {
+  cursor: pointer;
+}
+
+/* ---------- Scene overlay ---------- */
+#imaps-scene-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+/* keep Leaflet controls clear of the Foundry UI */
+#imaps-scene-layer .leaflet-top.leaflet-left {
+  top: 110px;
+  left: 96px;
+}
+/* the "game paused" banner should not hide the map */
+body.imaps-scene-active #pause {
+  opacity: 0.35;
+  pointer-events: none;
+}
+#imaps-scene-layer .leaflet-top.leaflet-right {
+  right: 340px;
+  margin-top: 10px;
+}
+#imaps-scene-layer .leaflet-bottom.leaflet-left {
+  left: 120px;
+  bottom: 80px;
+}
+#imaps-scene-layer .leaflet-bottom.leaflet-right {
+  right: 340px;
+}
+body.imaps-scene-active #ui-left #scene-controls {
+  opacity: 0.5;
+}
+
+/* ---------- Sidebar tab ---------- */
+.imaps-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 6px;
+}
+.imaps-sidebar-head h2 {
+  margin: 4px 0 8px;
+  border: none;
+  font-size: 18px;
+}
+.imaps-sidebar-head .imaps-buttons button {
+  margin: 0 0 8px;
+}
+.imaps-map-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+.imaps-map-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--color-border, #555);
+}
+.imaps-open {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  min-width: 0;
+}
+.imaps-map-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.imaps-meta {
+  font-size: 12px;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+.imaps-row-actions {
+  display: flex;
+  gap: 6px;
+}
+.imaps-row-actions a {
+  cursor: pointer;
+}
+.imaps-empty {
+  padding: 12px 4px;
+}
+
+/* ---------- start area ---------- */
+.imaps-home a {
+  cursor: pointer;
+}
+.imaps-pane button.active {
+  background: var(--color-warm-2, #ff6400);
+  color: #fff;
+}
+
+/* ---------- line & route tools ---------- */
+.imaps-measure a {
+  cursor: pointer;
+}
+.imaps-in-mode .leaflet-container,
+.imaps-in-mode.leaflet-container,
+.imaps-in-mode .leaflet-interactive {
+  cursor: crosshair !important;
+}
+.imaps-modebar {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 120px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(20, 20, 24, 0.9);
+  color: #eee;
+  font-size: 13px;
+  line-height: 1.3;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+.imaps-modebar > i {
+  color: #ff8a3d;
+}
+.imaps-modebar .imaps-mode-text {
+  flex: 1 1 220px;
+  opacity: 0.9;
+}
+.imaps-modebar .imaps-mode-info:empty {
+  display: none;
+}
+.imaps-modebar .imaps-mode-info {
+  white-space: nowrap;
+}
+.imaps-modebar button,
+.imaps-modebar select {
+  width: auto;
+  height: 26px;
+  line-height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  color: #eee;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.imaps-modebar select option {
+  color: #111;
+}
+.imaps-modebar button.primary {
+  background: #ff6400;
+  border-color: #ff6400;
+  color: #fff;
+}
+.imaps-wp {
+  background: none;
+  border: none;
+}
+.imaps-wp span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ff6400;
+  border: 2px solid #fff;
+  color: #fff;
+  font: bold 11px/1 sans-serif;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  cursor: move;
+}
+.imaps-measure-tip {
+  font-weight: bold;
+  background: rgba(20, 20, 24, 0.85);
+  color: #fff;
+  border: none;
+}
+.imaps-measure-tip::before {
+  display: none;
+}
+.imaps-measure-box,
+.imaps-route-box,
+.imaps-tools {
+  margin: 6px 0 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.12);
+}
+.imaps-measure-box dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0 0 4px;
+}
+.imaps-measure-box dt {
+  opacity: 0.75;
+}
+.imaps-measure-box dd {
+  margin: 0;
+  font-weight: bold;
+  text-align: right;
+}
+.imaps-measure-box > button,
+.imaps-route-box > button {
+  width: 100%;
+}
+.imaps-route-head {
+  margin-bottom: 4px;
+}
+.imaps-tools summary {
+  cursor: pointer;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+.imaps-tools .imaps-buttons button {
+  flex: 1 1 30%;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.imaps-elev {
+  position: relative;
+}
+.imaps-elev svg {
+  display: block;
+  width: 100%;
+  height: 100px;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
+  cursor: crosshair;
+}
+.imaps-elev .area {
+  fill: rgba(255, 100, 0, 0.3);
+}
+.imaps-elev .line {
+  fill: none;
+  stroke: #ff6400;
+  stroke-width: 2;
+}
+.imaps-elev .cursor {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.imaps-elev-axis {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  bottom: 0;
+  height: 96px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 10px;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.imaps-elev-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.imaps-elev-read {
+  min-height: 1.2em;
+  font-size: 12px;
+  text-align: center;
+}
+.imaps-facts {
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.imaps-scale input[type="number"] {
+  flex: 1;
+}
+.imaps-scale input[type="text"] {
+  flex: 0 0 70px;
+}
+.imaps-scale {
+  align-items: center;
+  white-space: nowrap;
+}

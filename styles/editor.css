@@ -1,0 +1,421 @@
+/* ============ Standalone web editor (editor.html) ============ */
+
+:root {
+  --color-border: #4a4a52;
+  --color-warm-2: #ff6400;
+  --bg: #1d1d22;
+  --bg-2: #26262d;
+  --bg-3: #31313a;
+  --text: #e8e6e3;
+  --font-body: "Signika", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 var(--font-body);
+}
+
+#imaps-app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: inherit;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-3);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="search"],
+input[type="number"],
+select,
+textarea {
+  padding: 4px 6px;
+  min-height: 28px;
+  width: 100%;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-warm-2);
+  width: auto;
+}
+
+button {
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--color-warm-2);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+}
+
+.hint {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.muted {
+  opacity: 0.6;
+  font-style: italic;
+}
+
+/* ---------- top bar ---------- */
+.imaps-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 0 12px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.imaps-top h1 {
+  font-size: 17px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.imaps-top h1 i {
+  color: var(--color-warm-2);
+}
+
+.imaps-map-title {
+  font-size: 16px;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.imaps-map-title:not(:empty)::before {
+  content: "/ ";
+  opacity: 0.5;
+}
+
+.imaps-spacer {
+  flex: 1;
+}
+
+.imaps-world,
+.imaps-user {
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.imaps-badge {
+  background: #555;
+  border-radius: 10px;
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+#imaps-status {
+  color: #3cb44b;
+  font-size: 10px;
+}
+
+#imaps-status.off {
+  color: #d9534f;
+}
+
+.imaps-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 6px;
+  text-decoration: none;
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.imaps-icon-btn:hover {
+  border-color: var(--color-border);
+}
+
+/* ---------- body ---------- */
+.imaps-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.imaps-maplist {
+  flex: 0 0 250px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-2);
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+}
+
+body.imaps-list-hidden .imaps-maplist {
+  display: none;
+}
+
+.imaps-list-actions {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+}
+
+.imaps-list-actions button {
+  flex: 1;
+}
+
+.imaps-maplist ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.imaps-maplist li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.imaps-maplist li.active {
+  background: rgba(255, 100, 0, 0.18);
+  box-shadow: inset 3px 0 0 var(--color-warm-2);
+}
+
+.imaps-maplist li > a {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.imaps-maplist li > a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.imaps-maplist small {
+  opacity: 0.65;
+  white-space: nowrap;
+}
+
+.imaps-maplist .imaps-row-actions {
+  display: none;
+  gap: 8px;
+}
+
+.imaps-maplist li:hover .imaps-row-actions {
+  display: flex;
+}
+
+#imaps-editor-root {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.imaps-placeholder {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.6;
+  font-size: 16px;
+}
+
+.imaps-standalone .imaps-panel {
+  background: var(--bg-2);
+  flex-basis: 340px;
+}
+
+.imaps-standalone .imaps-pane h3,
+.imaps-standalone .imaps-pane h4 {
+  margin: 10px 0 6px;
+}
+
+/* ---------- login ---------- */
+.imaps-login {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 20%, #2e2e38, var(--bg));
+}
+
+.imaps-login form {
+  width: min(360px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  background: var(--bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.imaps-login h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.imaps-login h1 i {
+  color: var(--color-warm-2);
+}
+
+.imaps-login label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.imaps-login button {
+  background: var(--color-warm-2);
+  border-color: transparent;
+  color: #fff;
+  padding: 8px;
+}
+
+.imaps-error {
+  color: #ff8a80;
+}
+
+/* ---------- modal & toasts ---------- */
+.imaps-modal-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.imaps-modal {
+  width: min(420px, 92vw);
+  background: var(--bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.imaps-modal h3 {
+  margin: 0 0 10px;
+}
+
+.imaps-modal .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.imaps-modal footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.imaps-modal footer button[type="submit"] {
+  background: var(--color-warm-2);
+  border-color: transparent;
+  color: #fff;
+}
+
+.imaps-modal footer button.danger,
+button.danger {
+  background: #a52a2a;
+  color: #fff;
+  border-color: transparent;
+}
+
+#imaps-toasts {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.imaps-toast {
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: #2f4f6f;
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  transition: opacity 0.6s;
+}
+
+.imaps-toast.error {
+  background: #8b2323;
+}
+
+.imaps-toast.warn {
+  background: #8a6d1d;
+}
+
+.imaps-toast.hide {
+  opacity: 0;
+}
+
+@media (max-width: 800px) {
+  .imaps-maplist {
+    position: absolute;
+    z-index: 1500;
+    top: 46px;
+    bottom: 0;
+    width: 250px;
+  }
+  .imaps-world,
+  .imaps-user {
+    display: none;
+  }
+  .imaps-standalone .imaps-layout {
+    flex-direction: column;
+  }
+  .imaps-standalone .imaps-panel {
+    flex: 0 0 45%;
+    border-left: none;
+    border-top: 1px solid var(--color-border);
+  }
+}
