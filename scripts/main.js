@@ -1422,7 +1422,9 @@ const SceneOverlay = {
   update() {
     const id = canvas?.ready ? canvas.scene?.getFlag(MOD, "mapId") : null;
     const m = id ? getMap(id) : null;
-    if (!m || !(isGM() || m.shared)) return this.destroy();
+    // A map linked to a scene is shown to everyone viewing that scene, shared or not
+    // (hidden layers stay GM-only).
+    if (!m) return this.destroy();
     if (this.view && this.mapId === id) return;
     this.destroy();
     this.el = document.createElement("div");
@@ -2622,14 +2624,14 @@ function sidebarHTML() {
       </span>` : ""}
     </li>`;
   }).join("");
-  return `<div class="imaps-sidebar">
+  return `<div class="imaps-maps-panel">
     <header class="imaps-sidebar-head">
       <h2><i class="${ICON}"></i> ${esc(t("Title"))}</h2>
       ${gm ? `<div class="imaps-buttons">
         <button type="button" data-act="new"><i class="fa-solid fa-plus"></i> ${esc(t("NewMap"))}</button>
         <button type="button" data-act="import"><i class="fa-solid fa-file-import"></i> ${esc(t("Import"))}</button>
-      </div>` : ""}
-      <button type="button" data-act="web" class="imaps-web-btn" title="${esc(t("WebEditorHint"))}"><i class="fa-solid fa-up-right-from-square"></i> ${esc(t("OpenWebEditor"))}</button>
+      </div>
+      <button type="button" data-act="web" class="imaps-web-btn" title="${esc(t("WebEditorHint"))}"><i class="fa-solid fa-up-right-from-square"></i> ${esc(t("OpenWebEditor"))}</button>` : ""}
     </header>
     <ol class="imaps-map-list">${rows || `<li class="muted imaps-empty">${esc(gm ? t("NoMapsGM") : t("NoMaps"))}</li>`}</ol>
   </div>`;

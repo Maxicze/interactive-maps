@@ -137,7 +137,7 @@
   width: auto;
 }
 .imaps-pane button.danger,
-.imaps-sidebar button.danger {
+.imaps-maps-panel button.danger {
   color: #fff;
   background: #a52a2a;
 }
@@ -519,7 +519,7 @@ body.imaps-scene-active #ui-left #scene-controls {
 }
 
 /* ---------- Sidebar tab ---------- */
-.imaps-sidebar {
+.imaps-maps-panel {
   display: flex;
   flex-direction: column;
   height: 100%;
