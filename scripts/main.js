@@ -225,7 +225,15 @@ const host = {
     const doc = await fromUuid(data.uuid);
     return doc ? { uuid: data.uuid, name: doc.name, documentName: doc.documentName } : null;
   },
-  linkName: uuid => fromUuidSync(uuid)?.name ?? uuid,
+  linkName: uuid => {
+    const doc = fromUuidSync(uuid);
+    if (!doc) return uuid;
+    return doc.documentName === "JournalEntryPage" && doc.parent ? `${doc.parent.name}: ${doc.name}` : doc.name;
+  },
+  journalList: () => game.journal.contents
+    .filter(j => j.testUserPermission(game.user, "LIMITED"))
+    .map(j => ({ uuid: j.uuid, name: j.name, folder: j.folder?.name ?? "" }))
+    .sort((a, b) => (a.folder || "").localeCompare(b.folder || "") || a.name.localeCompare(b.name)),
   openLink: uuid => openLink(uuid),
   pickImage: current => new Promise(resolve => {
     new (FP())({ type: "image", current, callback: path => resolve(path) }).render(true);
@@ -307,6 +315,30 @@ function pinIcon(icon, color) {
     popupAnchor: [0, -36],
     tooltipAnchor: [0, -38]
   });
+}
+
+/** Documents linked to an object (old maps kept a single `link`). */
+function featureLinks(p) {
+  const out = Array.isArray(p?.links) ? [...p.links] : [];
+  if (p?.link && !out.includes(p.link)) out.unshift(p.link);
+  return out;
+}
+
+/** Icon for a linked document, read from its UUID. */
+function linkIcon(uuid) {
+  const parts = String(uuid).split(".");
+  const type = ["JournalEntryPage", "JournalEntry", "Actor", "Item", "Scene", "RollTable", "Playlist", "Macro", "Cards"]
+    .find(k => parts.includes(k));
+  return {
+    JournalEntryPage: "fa-solid fa-file-lines", JournalEntry: "fa-solid fa-book-open", Actor: "fa-solid fa-user",
+    Item: "fa-solid fa-gem", Scene: "fa-solid fa-map", RollTable: "fa-solid fa-table-list",
+    Playlist: "fa-solid fa-music", Macro: "fa-solid fa-code", Cards: "fa-solid fa-cards-blank"
+  }[type] ?? "fa-solid fa-link";
+}
+
+/** Changes that store a new list of links on an object. */
+function linkChanges(links) {
+  return { links: links.length ? [...new Set(links)] : null, link: null };
 }
 
 function featureKind(f) {
@@ -571,6 +603,18 @@ class MapView {
     this.onData = onData;
     this.data = getMap(mapId);
     el._imapsView = this;
+    // Foundry opens every clicked <a href> in a new browser tab; Leaflet's buttons are <a href="#">,
+    // so keep those clicks inside the map (real links such as the attribution still open normally).
+    if (!el._imapsLinkGuard) {
+      el._imapsLinkGuard = true;
+      el.addEventListener("click", ev => {
+        const a = ev.target.closest?.("a[href]");
+        if (a && a.getAttribute("href").startsWith("#")) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      });
+    }
     this.lastJSON = JSON.stringify(this.data);
     this.groups = new Map();
     this.layerById = new Map();
@@ -853,6 +897,10 @@ class MapView {
 
   renderFeatures() {
     if (!this.map) return;
+    // detach the old groups from the layer switcher first: removing a tracked group from the map
+    // fires "overlayremove", which would be remembered as the user hiding that layer
+    const ctl = this._layerControl;
+    if (ctl) for (const entry of [...ctl._layers]) ctl.removeLayer(entry.layer);
     for (const g of this.groups.values()) g.remove();
     this.groups.clear();
     this.layerById.clear();
@@ -898,14 +946,23 @@ class MapView {
       console.warn(`${MOD} | bad feature`, f, err);
       return null;
     }
-    if (p.name) {
+    const hint = String(p.hint ?? "").trim();
+    const hintHTML = hint ? `<div class="imaps-tip-hint">${esc(hint).replace(/\n/g, "<br>")}</div>` : "";
+    const nameHTML = p.name ? `<div class="imaps-tip-name">${esc(p.name)}</div>` : "";
+    if (p.name || hint) {
       const kind = featureKind(f);
-      l.bindTooltip(esc(p.name), {
-        permanent: !!p.showLabel,
+      const label = !!p.showLabel && !!p.name;
+      // a permanent label shows only the name; the short description joins it while hovering
+      l.bindTooltip(label ? nameHTML : nameHTML + hintHTML, {
+        permanent: label,
         direction: kind === "marker" ? "top" : "center",
-        className: p.showLabel ? "imaps-label" : "imaps-hover",
-        sticky: !p.showLabel && kind !== "marker"
+        className: label ? "imaps-label" : `imaps-hover${hint ? " imaps-has-hint" : ""}`,
+        sticky: !label && kind !== "marker"
       });
+      if (label && hint) {
+        l.on("mouseover", () => l.setTooltipContent(nameHTML + hintHTML));
+        l.on("mouseout", () => l.setTooltipContent(nameHTML));
+      }
     }
     return l;
   }
@@ -1085,11 +1142,15 @@ class MapView {
     if (st.area != null && !p.radius) facts.push(`<i class="fa-solid fa-vector-square"></i> ${esc(this.fmtArea(st.area))}`);
     if (p.route?.duration) facts.push(`<i class="${ROUTE_PROFILES[p.route.profile]?.icon ?? "fa-solid fa-road"}"></i> ${esc(fmtDuration(p.route.duration))}`);
     if (facts.length) html += `<div class="imaps-facts">${facts.join(" &nbsp; ")}</div>`;
-    if (p.link && host.features.links) html += `<button type="button" class="imaps-open-link"><i class="fa-solid fa-book-open"></i> ${esc(t("OpenLink"))}</button>`;
+    const links = host.features.links ? featureLinks(p) : [];
+    if (links.length) {
+      html += `<div class="imaps-popup-links">${links.map(uuid => `<button type="button" class="imaps-open-link" data-uuid="${esc(uuid)}">
+        <i class="${esc(linkIcon(uuid))}"></i> ${esc(host.linkName(uuid))}</button>`).join("")}</div>`;
+    }
     html += `</div>`;
     const pop = L.popup({ maxWidth: 340, className: "imaps-popup-wrap" }).setLatLng(latlng).setContent(html).openOn(this.map);
     const el = pop.getElement();
-    el?.querySelector(".imaps-open-link")?.addEventListener("click", () => host.openLink(p.link));
+    el?.querySelectorAll(".imaps-open-link").forEach(b => b.addEventListener("click", () => host.openLink(b.dataset.uuid)));
   }
 
   /* ---------- editing ---------- */
@@ -1219,14 +1280,41 @@ class MapView {
     ev.preventDefault();
     const doc = await host.dropDoc(ev);
     if (!doc) return;
+    // dropped onto an existing point / zone / line: link it there instead of adding a new point
+    const target = this._featureAt(ev.clientX, ev.clientY);
+    if (target) {
+      const hit = this.find(target);
+      const links = featureLinks(hit.feature.properties);
+      if (!links.includes(doc.uuid)) links.push(doc.uuid);
+      const changes = linkChanges(links);
+      if (!hit.feature.properties.name) changes.name = doc.name;
+      this.updateFeature(target, changes);
+      this.select(target);
+      notify("info", t("LinkAdded", { doc: doc.name, name: hit.feature.properties.name || t("Unnamed") }));
+      return;
+    }
     const ll = this.map.mouseEventToLatLng(ev);
     const icon = doc.documentName === "Actor" ? "fa-solid fa-user"
       : doc.documentName === "Scene" ? "fa-solid fa-map"
       : doc.documentName === "Item" ? "fa-solid fa-gem" : "fa-solid fa-book";
     this.addFeature({
       geometry: { type: "Point", coordinates: [ll.lng, ll.lat] },
-      properties: { name: doc.name, link: doc.uuid, icon }
+      properties: { name: doc.name, links: [doc.uuid], icon }
     });
+  }
+
+  /** The object drawn at a screen point (topmost), or null. */
+  _featureAt(x, y) {
+    const els = document.elementsFromPoint(x, y);
+    for (const el of els) {
+      if (!this.map.getContainer().contains(el)) continue;
+      for (const [fid, l] of this.layerById) {
+        const own = [l._icon, l._path];
+        l.eachLayer?.(sub => own.push(sub._icon, sub._path));
+        if (own.includes(el)) return fid;
+      }
+    }
+    return null;
   }
 
   /* ---------- controls ---------- */
@@ -1539,10 +1627,10 @@ function drawPin(ctx, x, y, color, icon, scale) {
   }
 }
 
-async function rasterize(view, z, { features = true } = {}) {
+async function rasterize(view, z, { features = true, bounds = null } = {}) {
   const map = view.map;
   const d = view.data;
-  const b = map.getBounds();
+  const b = bounds ?? map.getBounds();
   const nw = map.project(b.getNorthWest(), z).round();
   const se = map.project(b.getSouthEast(), z).round();
   const W = se.x - nw.x;
@@ -1689,7 +1777,16 @@ async function rasterize(view, z, { features = true } = {}) {
   return { canvas: cv, W, H, nw, z };
 }
 
-async function snapshotToScene(view) {
+/** Scenes made from a map: live ones (show the map itself) and snapshot ones (a picture of it). */
+function scenesOfMap(mapId) {
+  if (STANDALONE || typeof game === "undefined" || !game.scenes) return [];
+  return game.scenes.contents
+    .filter(s => s.getFlag(MOD, "mapId") === mapId || s.getFlag(MOD, "snapshotOf") === mapId)
+    .map(s => ({ scene: s, live: s.getFlag(MOD, "mapId") === mapId }));
+}
+
+/** Ask for snapshot settings. With `scene`, the dialog updates that scene instead of creating one. */
+async function snapshotDialog(view, scene = null) {
   const map = view.map;
   const image = view.data.kind === "image";
   const cur = map.getZoom();
@@ -1708,9 +1805,9 @@ async function snapshotToScene(view) {
   const defZ = image ? 0 : Math.min(choices.at(-1), Math.floor(cur) + 1);
   const options = choices.map(z => `<option value="${z}" ${z === defZ ? "selected" : ""}>${z} — ${sizeOf(z)}</option>`).join("");
   const content = `
-    <p class="hint">${esc(t("SnapshotHint"))}</p>
-    <div class="form-group"><label>${esc(t("SceneName"))}</label>
-      <input type="text" name="name" value="${esc(view.data.name)}"></div>
+    <p class="hint">${esc(scene ? t("SnapshotUpdateHint") : t("SnapshotHint"))}</p>
+    ${scene ? "" : `<div class="form-group"><label>${esc(t("SceneName"))}</label>
+      <input type="text" name="name" value="${esc(view.data.name)}"></div>`}
     <div class="form-group"><label>${esc(t("SnapshotZoom"))}</label>
       <select name="zoom">${options}</select></div>
     <div class="form-group"><label>${esc(t("SnapshotFeatures"))}</label>
@@ -1718,12 +1815,12 @@ async function snapshotToScene(view) {
     <div class="form-group"><label>${esc(t("SnapshotNotes"))}</label>
       <input type="checkbox" name="notes" checked></div>`;
   const res = await Dialog2().prompt({
-    window: { title: t("SnapshotTitle"), icon: "fa-solid fa-camera" },
+    window: { title: scene ? t("SceneUpdateTitle", { name: scene.name }) : t("SnapshotTitle"), icon: "fa-solid fa-camera" },
     content,
     ok: {
-      label: t("SnapshotCreate"),
+      label: scene ? t("SceneUpdate") : t("SnapshotCreate"),
       callback: (_ev, button) => ({
-        name: button.form.elements.name.value.trim() || view.data.name,
+        name: button.form.elements.name?.value.trim() || scene?.name || view.data.name,
         zoom: Number(button.form.elements.zoom.value),
         features: button.form.elements.features.checked,
         notes: button.form.elements.notes.checked
@@ -1731,11 +1828,51 @@ async function snapshotToScene(view) {
     },
     rejectClose: false
   });
-  if (!res) return;
+  if (!res) return null;
+  res.bounds = [[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]];
+  return res;
+}
 
+async function snapshotToScene(view) {
+  const res = await snapshotDialog(view);
+  if (res) await renderSnapshot(view, res);
+}
+
+/**
+ * Bring a scene made from this map up to date, keeping the scene itself (tokens, walls, lights…).
+ * Snapshot scenes remember the area and zoom they were made with and are rendered again.
+ */
+async function updateMapScene(view, sceneId) {
+  const scene = game.scenes.get(sceneId);
+  if (!scene) return;
+  if (scene.getFlag(MOD, "mapId")) {
+    // live scenes always show the current map; just keep the name in step
+    if (scene.name !== view.data.name) await scene.update({ name: view.data.name });
+    return ui.notifications.info(t("SceneLiveUpToDate", { name: scene.name }));
+  }
+  const stored = scene.getFlag(MOD, "snapshot");
+  let res;
+  if (stored?.bounds) {
+    const ok = await Dialog2().confirm({
+      window: { title: t("SceneUpdateTitle", { name: scene.name }), icon: "fa-solid fa-rotate" },
+      content: `<p>${esc(t("SceneUpdateConfirm"))}</p>`,
+      rejectClose: false
+    });
+    if (!ok) return;
+    res = { ...stored, name: scene.name };
+  } else {
+    res = await snapshotDialog(view, scene);
+    if (!res) return;
+  }
+  await renderSnapshot(view, res, scene);
+}
+
+async function renderSnapshot(view, res, scene = null) {
+  const updating = !!scene;
   const progress = ui.notifications.info(t("SnapshotWorking"), { permanent: true });
   try {
-    const { canvas: cv, W, H, nw, z } = await rasterize(view, res.zoom, { features: res.features });
+    const bounds = L.latLngBounds(res.bounds);
+    const { canvas: cv, W, H, nw, z } = await rasterize(view, res.zoom, { features: res.features, bounds });
     let blob;
     try {
       blob = await new Promise((resolve, reject) => cv.toBlob(b => (b ? resolve(b) : reject(new Error("blob"))), "image/webp", 0.9));
@@ -1756,27 +1893,38 @@ async function snapshotToScene(view) {
     const path = up?.path;
     if (!path) throw new Error(t("UploadFailed"));
 
-    const scene = await Scene.create({
-      name: res.name,
-      width: W,
-      height: H,
-      padding: 0,
-      background: { src: path },
-      grid: { type: CONST.GRID_TYPES.GRIDLESS },
-      tokenVision: false,
-      navigation: true,
-      flags: { [MOD]: { snapshotOf: view.mapId } }
-    });
+    const snapshot = { bounds: res.bounds, zoom: res.zoom, features: res.features, notes: res.notes };
+    if (updating) {
+      const changes = { "background.src": path, [`flags.${MOD}.snapshot`]: snapshot };
+      if (scene.width !== W || scene.height !== H) Object.assign(changes, { width: W, height: H });
+      await scene.update(changes);
+    } else {
+      scene = await Scene.create({
+        name: res.name,
+        width: W,
+        height: H,
+        padding: 0,
+        background: { src: path },
+        grid: { type: CONST.GRID_TYPES.GRIDLESS },
+        tokenVision: false,
+        navigation: true,
+        flags: { [MOD]: { snapshotOf: view.mapId, snapshot } }
+      });
+    }
 
+    const notes = [];
     if (res.notes) {
-      const notes = [];
       for (const layer of view.data.layers) {
         if (layer.hidden) continue;
         for (const f of layer.features) {
-          if (!f.properties.link || featureKind(f) !== "marker") continue;
-          const doc = await fromUuid(f.properties.link);
-          if (!doc) continue;
-          const entry = doc.documentName === "JournalEntryPage" ? doc.parent : doc.documentName === "JournalEntry" ? doc : null;
+          if (featureKind(f) !== "marker") continue;
+          let doc = null;
+          let entry = null;
+          for (const uuid of featureLinks(f.properties)) {
+            doc = await fromUuid(uuid).catch(() => null);
+            entry = doc?.documentName === "JournalEntryPage" ? doc.parent : doc?.documentName === "JournalEntry" ? doc : null;
+            if (entry) break;
+          }
           if (!entry) continue;
           const p = view.map.project(L.latLng(f.geometry.coordinates[1], f.geometry.coordinates[0]), z).subtract(nw);
           if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
@@ -1785,13 +1933,20 @@ async function snapshotToScene(view) {
             pageId: doc.documentName === "JournalEntryPage" ? doc.id : null,
             x: Math.round(p.x),
             y: Math.round(p.y - 20),
-            text: f.properties.name || entry.name
+            text: f.properties.name || entry.name,
+            flags: { [MOD]: { fid: f.id } }
           });
         }
       }
-      if (notes.length) await scene.createEmbeddedDocuments("Note", notes);
     }
-    ui.notifications.info(t("SceneCreated", { name: scene.name }));
+    if (updating) {
+      // replace the notes made from the map earlier (older ones had no flag: match them by entry and text)
+      const old = scene.notes.filter(n => n.getFlag(MOD, "fid")
+        || notes.some(m => m.entryId === n.entryId && m.text === n.text));
+      if (old.length) await scene.deleteEmbeddedDocuments("Note", old.map(n => n.id));
+    }
+    if (notes.length) await scene.createEmbeddedDocuments("Note", notes);
+    ui.notifications.info(t(updating ? "SceneUpdated" : "SceneCreated", { name: scene.name }));
   } catch (err) {
     console.error(err);
     ui.notifications.error(err.message);
@@ -1992,7 +2147,13 @@ export class MapEditor {
           <select data-prop="dash">${["", "dash", "dot", "dashdot", "long"].map(k => `<option value="${k}" ${dashKey(p) === k ? "selected" : ""}>${esc(t(`Dash.${k || "solid"}`))}</option>`).join("")}</select></div>
         ${kind === "circle" ? `<div class="form-group"><label>${esc(this.data.kind === "image" ? t("RadiusPx") : t("RadiusM"))}</label>
           <input type="number" min="1" step="1" data-prop="radius" value="${Math.round(p.radius)}"></div>` : ""}` : "";
-      const linkName = p.link ? host.linkName(p.link) : "";
+      const links = featureLinks(p);
+      const journals = host.journalList?.() ?? [];
+      const linkRows = links.map(uuid => `<li data-uuid="${esc(uuid)}">
+          <a data-act="link-open"><i class="${esc(linkIcon(uuid))}"></i> ${esc(host.linkName(uuid))}</a>
+          <a data-act="link-clear" title="${esc(t("Remove"))}"><i class="fa-solid fa-xmark"></i></a></li>`).join("");
+      const journalOpts = journals.filter(j => !links.includes(j.uuid))
+        .map(j => `<option value="${esc(j.uuid)}">${esc(j.folder ? `${j.folder} / ${j.name}` : j.name)}</option>`).join("");
       return `
         <div class="imaps-feature" data-feature="${f.id}">
           <h3><i class="${esc(featureIcon(f))}" style="color:${esc(color)}"></i> ${esc(t(`Kind.${kind}`))}</h3>
@@ -2000,6 +2161,8 @@ export class MapEditor {
             <input type="text" data-prop="name" value="${esc(p.name ?? "")}"></div>
           <div class="form-group stacked"><label>${esc(t("Description"))}</label>
             <textarea data-prop="description" rows="5" placeholder="${esc(t("DescriptionHint"))}">${esc(p.description ?? "")}</textarea></div>
+          <div class="form-group stacked"><label>${esc(t("HoverText"))}</label>
+            <textarea data-prop="hint" rows="2" maxlength="300" placeholder="${esc(t("HoverTextHint"))}">${esc(p.hint ?? "")}</textarea></div>
           <div class="form-group"><label>${esc(t("Color"))}</label>
             <input type="color" data-prop="color" value="${esc(color)}">
             <a data-act="color-reset" title="${esc(t("UseLayerColor"))}"><i class="fa-solid fa-rotate-left"></i></a></div>
@@ -2010,12 +2173,13 @@ export class MapEditor {
           ${pathOpts}
           <div class="form-group"><label>${esc(t("ShowLabel"))}</label>
             <input type="checkbox" data-prop="showLabel" ${p.showLabel ? "checked" : ""}></div>
-          ${host.features.links ? `<div class="form-group stacked"><label>${esc(t("Link"))}</label>
+          ${host.features.links ? `<div class="form-group stacked"><label>${esc(t("Links"))}</label>
             <div class="imaps-link-drop" title="${esc(t("LinkHint"))}">
-              ${p.link ? `<a data-act="link-open"><i class="fa-solid fa-book-open"></i> ${esc(linkName)}</a>
-                <a data-act="link-clear" title="${esc(t("Remove"))}"><i class="fa-solid fa-xmark"></i></a>`
-                : `<span class="muted">${esc(t("LinkHint"))}</span>`}
-            </div></div>` : ""}
+              ${links.length ? `<ul class="imaps-links">${linkRows}</ul>` : ""}
+              <span class="muted">${esc(t("LinkHint"))}</span>
+            </div>
+            ${journalOpts ? `<select data-act="link-add"><option value="">${esc(t("LinkJournal"))}</option>${journalOpts}</select>` : ""}
+            </div>` : ""}
           <div class="form-group"><label>${esc(t("Layer"))}</label>
             <select data-act="move-layer">${layerOpts}</select></div>
           <div class="imaps-buttons">
@@ -2025,6 +2189,18 @@ export class MapEditor {
             <button type="button" data-act="feature-delete" class="danger"><i class="fa-solid fa-trash"></i> ${esc(t("Delete"))}</button>
           </div>
         </div>`;
+    }
+
+    /** Scenes already made from this map, each with buttons to view it and bring it up to date. */
+    _scenesHTML() {
+      const list = scenesOfMap(this.mapId);
+      if (!list.length) return "";
+      return `<ul class="imaps-scene-list">${list.map(({ scene, live }) => `<li data-scene="${scene.id}">
+          <i class="${live ? "fa-solid fa-map" : "fa-solid fa-camera"}" title="${esc(live ? t("SceneKindLive") : t("SceneKindSnapshot"))}"></i>
+          <span class="imaps-scene-name">${esc(scene.name)}${scene.active ? ` <i class="fa-solid fa-bullseye" title="${esc(t("SceneActive"))}"></i>` : ""}</span>
+          <a data-act="scene-view" title="${esc(t("SceneView"))}"><i class="fa-solid fa-eye"></i></a>
+          <a data-act="scene-update" title="${esc(live ? t("SceneLiveHint") : t("SceneUpdateHint"))}"><i class="fa-solid fa-rotate"></i> ${esc(t("SceneUpdate"))}</a>
+        </li>`).join("")}</ul>`;
     }
 
     /** Length / area / coordinates, plus the elevation profile for lines on geo maps. */
@@ -2160,6 +2336,7 @@ export class MapEditor {
           <button type="button" data-act="start-clear"><i class="fa-solid fa-xmark"></i> ${esc(t("ClearStartArea"))}</button>` : ""}
         </div>
         ${host.features.scenes ? `<h4>${esc(t("Scenes"))}</h4>
+        ${this._scenesHTML()}
         <button type="button" data-act="scene-live"><i class="fa-solid fa-map"></i> ${esc(t("CreateLiveScene"))}</button>
         <p class="hint">${esc(t("CreateLiveSceneHint"))}</p>
         <button type="button" data-act="scene-snapshot"><i class="fa-solid fa-camera"></i> ${esc(t("SnapshotTitle"))}</button>
@@ -2281,13 +2458,18 @@ export class MapEditor {
           v.updateFeature(v.selected, { color: null });
           break;
         case "link-open": {
-          const hit = v.find(v.selected);
-          if (hit?.feature.properties.link) host.openLink(hit.feature.properties.link);
+          const uuid = a.closest("[data-uuid]")?.dataset.uuid;
+          if (uuid) host.openLink(uuid);
           break;
         }
-        case "link-clear":
-          v.updateFeature(v.selected, { link: null });
+        case "link-clear": {
+          const uuid = a.closest("[data-uuid]")?.dataset.uuid;
+          const hit = v.find(v.selected);
+          if (!hit || !uuid) break;
+          v.updateFeature(v.selected, linkChanges(featureLinks(hit.feature.properties).filter(u => u !== uuid)));
+          this.renderPanel();
           break;
+        }
         case "feature-zoom":
           v.focus(v.selected);
           break;
@@ -2374,10 +2556,19 @@ export class MapEditor {
         case "scene-live": {
           if (v._save.pending()) await v._flush();
           await host.createScene(this.mapId);
+          this.renderPanel();
           break;
         }
+        case "scene-view":
+          await game.scenes.get(a.closest("[data-scene]")?.dataset.scene)?.view();
+          break;
+        case "scene-update":
+          await updateMapScene(v, a.closest("[data-scene]")?.dataset.scene);
+          this.renderPanel();
+          break;
         case "scene-snapshot":
           await host.snapshot(v);
+          this.renderPanel();
           break;
         case "export":
           exportMap(d);
@@ -2431,6 +2622,14 @@ export class MapEditor {
         return v.save();
       }
       if (el.dataset.act === "move-layer") return v.moveFeature(v.selected, el.value);
+      if (el.dataset.act === "link-add") {
+        const hit = v.selected && v.find(v.selected);
+        if (!hit || !el.value) return;
+        const changes = linkChanges([...featureLinks(hit.feature.properties), el.value]);
+        if (!hit.feature.properties.name) changes.name = host.linkName(el.value);
+        v.updateFeature(v.selected, changes);
+        return this.renderPanel();
+      }
       if (el.dataset.act === "route-profile") {
         v.routeProfile = el.value;
         if (v.modeName() === "route") {
@@ -2518,10 +2717,12 @@ export class MapEditor {
       ev.preventDefault();
       const doc = await host.dropDoc(ev);
       if (!doc) return;
-      const changes = { link: doc.uuid };
       const hit = v.find(v.selected);
-      if (doc && hit && !hit.feature.properties.name) changes.name = doc.name;
+      if (!hit) return;
+      const changes = linkChanges([...featureLinks(hit.feature.properties), doc.uuid]);
+      if (!hit.feature.properties.name) changes.name = doc.name;
       v.updateFeature(v.selected, changes);
+      this.renderPanel();
     }
 
     async _import() {

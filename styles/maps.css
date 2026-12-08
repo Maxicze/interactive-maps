@@ -328,7 +328,8 @@
 .imaps-link-drop {
   display: flex;
   gap: 8px;
-  align-items: center;
+  align-items: stretch;
+  flex-direction: column;
   justify-content: space-between;
   min-height: 34px;
   padding: 4px 8px;
@@ -777,5 +778,65 @@ body.imaps-scene-active #ui-left #scene-controls {
 }
 .imaps-scale {
   align-items: center;
+  white-space: nowrap;
+}
+
+/* ---------- hover description, links, scenes of a map ---------- */
+.leaflet-tooltip .imaps-tip-name {
+  font-weight: bold;
+}
+.leaflet-tooltip .imaps-tip-hint {
+  max-width: 260px;
+  white-space: normal;
+  font-weight: normal;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.leaflet-tooltip.imaps-has-hint,
+.leaflet-tooltip.imaps-label:has(.imaps-tip-hint) {
+  min-width: 200px;
+  white-space: normal;
+}
+.imaps-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.imaps-links li,
+.imaps-scene-list li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 0;
+}
+.imaps-links li a[data-act="link-open"],
+.imaps-scene-list .imaps-scene-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.imaps-link-drop + select[data-act="link-add"] {
+  margin-top: 4px;
+}
+.imaps-scene-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.imaps-scene-list a {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.imaps-popup-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.imaps-popup-links .imaps-open-link {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }

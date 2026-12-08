@@ -47,7 +47,7 @@
     "RadiusPx": "Promień (px)",
     "ShowLabel": "Zawsze pokazuj nazwę",
     "Link": "Powiązany dokument",
-    "LinkHint": "Przeciągnij tu dziennik, stronę, aktora lub scenę",
+    "LinkHint": "Przeciągnij tu dziennik, stronę, aktora lub scenę – albo upuść go wprost na punkt lub strefę na mapie",
     "OpenLink": "Otwórz",
     "LinkMissing": "Powiązany dokument nie istnieje.",
     "LinkNoPermission": "Nie masz dostępu do tego dokumentu.",
@@ -245,6 +245,23 @@
     "AddHole": "Wytnij otwór",
     "AddHoleHint": "Wytnij otwór (lub fragment) z obszaru",
     "MapScale": "Skala mapy",
-    "MapScaleHint": "Ile jednostek (np. km, mil, dni drogi) to jeden piksel obrazu – używane przy pomiarach. Puste = piksele."
+    "MapScaleHint": "Ile jednostek (np. km, mil, dni drogi) to jeden piksel obrazu – używane przy pomiarach. Puste = piksele.",
+    "Links": "Powiązane dokumenty",
+    "LinkJournal": "+ Powiąż dziennik…",
+    "LinkAdded": "Powiązano „{doc}” z „{name}”.",
+    "HoverText": "Krótki opis (po najechaniu)",
+    "HoverTextHint": "Pokazuje się w dymku pod nazwą, gdy najedziesz myszą na obiekt",
+    "SnapshotUpdateHint": "Ta scena powstała w starszej wersji modułu i nie pamięta obszaru. Zostanie wyrenderowany obszar widoczny teraz w oknie mapy. Tokeny, ściany i światła zostają.",
+    "SceneUpdateTitle": "Aktualizuj scenę „{name}”",
+    "SceneUpdate": "Aktualizuj",
+    "SceneUpdateConfirm": "Obraz sceny zostanie wyrenderowany na nowo z bieżącej mapy (ten sam obszar i przybliżenie). Tokeny, ściany i światła zostają, notatki z mapy zostaną odświeżone.",
+    "SceneLiveUpToDate": "Scena „{name}” pokazuje mapę na żywo – zmiany są widoczne od razu.",
+    "SceneUpdated": "Zaktualizowano scenę „{name}”.",
+    "SceneKindLive": "Scena z mapą na żywo",
+    "SceneKindSnapshot": "Scena ze zdjęciem mapy",
+    "SceneActive": "Aktywna scena",
+    "SceneView": "Pokaż scenę",
+    "SceneLiveHint": "Scena na żywo zawsze pokazuje aktualną mapę; uzgadnia tylko nazwę",
+    "SceneUpdateHint": "Wyrenderuj obraz sceny na nowo z bieżącej mapy, bez usuwania sceny"
   }
 }

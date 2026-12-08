@@ -237,6 +237,7 @@ function installHost() {
     enrich: html => html.replace(/@UUID\[[^\]]+\]\{([^}]*)\}/g, "<b>$1</b>").replace(/@UUID\[[^\]]+\]/g, ""),
     dropDoc: async () => null,
     linkName: () => t("Web.LinkedInFoundry"),
+    journalList: () => [],
     openLink: () => toast("info", t("Web.LinksOnlyInFoundry")),
     pickImage: async () => null,
     uploadImage,

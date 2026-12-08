@@ -12,10 +12,15 @@ uMap-style interactive maps directly inside Foundry VTT (v13).
 - **Your own image** (e.g. a fantasy map) with the same Google-Maps-style zoom and pan.
 - **Layers tab**: layers with color, visibility, "hidden from players", order; the active layer has a quick-add bar (point, line, zone, rectangle, circle) and a "in a row" mode for drawing many objects.
 - Faster adding: right-click → *add point here*, add a point straight from the place search, drag a journal / actor / scene from the sidebar onto the map.
-- **Object tab**: name, description (with `@UUID` links), color, icon, line width, fill, dashed, permanent label, linked document, move to another layer, duplicate, edit shape.
+- **Object tab**: name, description (with `@UUID` links), a short description shown on hover, color, icon, line width, fill,
+  dashed, permanent label, move to another layer, duplicate, edit shape.
+- **Linked journals** for any point, line or zone – several per object: pick a journal from the list, drop one onto the
+  Object tab, or drop it straight onto the object on the map. Clicking the object shows buttons that open them.
 - **Scenes**:
   - *Scene with the map* – the scene shows the live map; everyone zooms and pans on their own, the GM can send players their view. Any scene can be linked to a map in its configuration.
   - *Snapshot to scene* – the current view is rendered to an image (with drawn objects) and becomes a new scene's background, so tokens, grid and fog work normally. Points linked to journals become map notes.
+  - The *Map* tab lists the scenes made from the map; *Update* renders a snapshot scene again from the current map
+    (same area and zoom) without deleting it – tokens, walls and lights stay, map notes are refreshed.
 - **Routes along roads** (like uMap's routing): the *Route* tool draws a line that follows roads for car, bike
   or on foot (free FOSSGIS/OSRM service used by openstreetmap.org, no API key). Drag route points, right-click
   to remove, click the route to insert a via point; change the travel mode any time. Any drawn line can be

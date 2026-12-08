@@ -47,7 +47,7 @@
     "RadiusPx": "Radius (px)",
     "ShowLabel": "Always show the name",
     "Link": "Linked document",
-    "LinkHint": "Drop a journal, page, actor or scene here",
+    "LinkHint": "Drop a journal, page, actor or scene here – or drop it straight onto a point or zone on the map",
     "OpenLink": "Open",
     "LinkMissing": "The linked document no longer exists.",
     "LinkNoPermission": "You do not have access to this document.",
@@ -245,6 +245,23 @@
     "AddHole": "Cut a hole",
     "AddHoleHint": "Cut a hole (or a piece) out of the area",
     "MapScale": "Map scale",
-    "MapScaleHint": "How many units (e.g. km, miles, days of travel) one image pixel is – used for measuring. Empty = pixels."
+    "MapScaleHint": "How many units (e.g. km, miles, days of travel) one image pixel is – used for measuring. Empty = pixels.",
+    "Links": "Linked documents",
+    "LinkJournal": "+ Link a journal…",
+    "LinkAdded": "Linked \"{doc}\" to \"{name}\".",
+    "HoverText": "Short description (on hover)",
+    "HoverTextHint": "Shown in the tooltip under the name when you hover the object",
+    "SnapshotUpdateHint": "This scene was made by an older version of the module and does not remember its area. The area visible now in the map window will be rendered. Tokens, walls and lights stay.",
+    "SceneUpdateTitle": "Update scene \"{name}\"",
+    "SceneUpdate": "Update",
+    "SceneUpdateConfirm": "The scene image will be rendered again from the current map (same area and zoom). Tokens, walls and lights stay; map notes are refreshed.",
+    "SceneLiveUpToDate": "Scene \"{name}\" shows the map live – changes appear right away.",
+    "SceneUpdated": "Updated scene \"{name}\".",
+    "SceneKindLive": "Scene with the live map",
+    "SceneKindSnapshot": "Scene with a snapshot of the map",
+    "SceneActive": "Active scene",
+    "SceneView": "View scene",
+    "SceneLiveHint": "A live scene always shows the current map; this only syncs its name",
+    "SceneUpdateHint": "Render the scene image again from the current map, without deleting the scene"
   }
 }
