@@ -262,6 +262,43 @@
     "SceneActive": "Active scene",
     "SceneView": "View scene",
     "SceneLiveHint": "A live scene always shows the current map; this only syncs its name",
-    "SceneUpdateHint": "Render the scene image again from the current map, without deleting the scene"
+    "SceneUpdateHint": "Render the scene image again from the current map, without deleting the scene",
+    "TabAttrs": "Attributes",
+    "Attr": {
+      "Title": "Attributes",
+      "Help": "Attributes are your own properties of objects. \"Free text\" (e.g. \"Under control\") is an empty field in the object where you type anything – it shows in the hover tooltip. A \"choice list\" (e.g. Faction: Camarilla / Anarchs / Sabbat) has ready options with colours – the map can then be coloured and filtered by it in the \"Filters\" box in the top right corner of the map.",
+      "ViewBy": "Filter and colour the map by an attribute",
+      "ViewLayers": "Layer colours",
+      "Legend": "Show / hide legend",
+      "NoValue": "no value",
+      "NewOption": "New option…",
+      "AddOption": "Add option",
+      "Type": "Type",
+      "TypeChoice": "Choice list",
+      "GMOnly": "Visible to the GM only (click to show players)",
+      "ForEveryone": "Visible to players (click to hide)",
+      "Delete": "Delete attribute",
+      "DeleteConfirm": "Delete the attribute \"{name}\"? It is also removed from every object on this map.",
+      "DefaultView": "Map opens showing",
+      "DefaultViewHint": "How the map looks at first for everyone (also on the scene). Anyone can change it for themselves with the button on the map.",
+      "None": "No attributes.",
+      "NoneHint": "Add attributes (e.g. \"Under control\" or a faction) in the Attributes tab.",
+      "NewPlaceholder": "Name, e.g. Under control",
+      "Add": "Add",
+      "PresetFactions": "Preset: Factions (Vampire)",
+      "PresetFactionName": "Faction",
+      "Faction": {
+        "camarilla": "Camarilla",
+        "anarchs": "Anarchs",
+        "sabbat": "Sabbat",
+        "independent": "Independent",
+        "contested": "Contested"
+      },
+      "TypeText": "Free text",
+      "TextPlaceholder": "type anything…",
+      "Dim": "Grey out objects without a value",
+      "DimHint": "Objects without a chosen value turn grey so the rest stand out",
+      "Filters": "Filters"
+    }
   }
 }

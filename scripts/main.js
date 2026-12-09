@@ -9,6 +9,7 @@ import {
   installLineTools, ROUTE_PROFILES, dashArray, dashKey, featureStats, fmtDuration, fmtLength,
   elevationHTML, parseXmlImport, toGPX, toKML
 } from "./lines.js";
+import { installAttributes, attrsHTML } from "./attributes.js";
 
 const MOD = "interactive-maps";
 const SOCKET = `module.${MOD}`;
@@ -430,6 +431,7 @@ function normalizeMap(m) {
   const out = Object.assign(base, m);
   out.view = Object.assign({ lat: 52.07, lng: 19.48, zoom: 6 }, m.view ?? {});
   out.layers = (m.layers ?? []).map(l => Object.assign({ visible: true, hidden: false, color: DEFAULT_COLORS[0], features: [] }, l));
+  out.attributes = Array.isArray(m.attributes) ? m.attributes : [];
   for (const l of out.layers) {
     l.features = l.features.filter(f => f?.geometry).map(f => {
       f.type = "Feature";
@@ -499,6 +501,7 @@ function parseImport(json, fileName = "import") {
   const layers = [];
   let view = null;
   let name = null;
+  let extra = {};
   const pushCollection = (fc, layerName, color) => {
     const layer = newLayer(layerName, color ?? DEFAULT_COLORS[layers.length % DEFAULT_COLORS.length]);
     const feats = fc.type === "Feature" ? [fc] : (fc.features ?? []);
@@ -506,7 +509,23 @@ function parseImport(json, fileName = "import") {
     layers.push(layer);
   };
 
-  if (json?.type === "umap") {
+  if (json?.type !== "umap" && Array.isArray(json?.layers) && json.layers.some(l => Array.isArray(l?.features))) {
+    // Our own export format (a FeatureCollection that also carries the layers, attributes and start area)
+    name = json.name ?? null;
+    if (json.view) view = json.view;
+    for (const l of json.layers) {
+      const layer = newLayer(l.name ?? t("Layer"), l.color);
+      layer.hidden = !!l.hidden;
+      layer.visible = l.visible !== false;
+      layer.features = (l.features ?? []).filter(f => f?.geometry).map(f => Object.assign(clone(f), { id: randomID() }));
+      layers.push(layer);
+    }
+    if (Array.isArray(json.attributes)) extra.attributes = clone(json.attributes);
+    if (json.viewBy) extra.viewBy = json.viewBy;
+    if (Array.isArray(json.startBounds)) extra.startBounds = json.startBounds;
+    if (json.kind === "image") Object.assign(extra, { kind: "image", image: json.image, imageW: json.imageW, imageH: json.imageH, scale: json.scale });
+    else if (json.base) Object.assign(extra, { base: json.base, customUrl: json.customUrl, overlays: json.overlays });
+  } else if (json?.type === "umap") {
     name = json.properties?.name ?? null;
     if (json.geometry?.type === "Point") {
       const [lng, lat] = json.geometry.coordinates;
@@ -518,21 +537,10 @@ function parseImport(json, fileName = "import") {
     }
   } else if (json?.type === "FeatureCollection" || json?.type === "Feature") {
     pushCollection(json, fileName.replace(/\.[^.]+$/, ""));
-  } else if (Array.isArray(json?.layers)) {
-    // Our own export format
-    name = json.name ?? null;
-    if (json.view) view = json.view;
-    for (const l of json.layers) {
-      const layer = newLayer(l.name ?? t("Layer"), l.color);
-      layer.hidden = !!l.hidden;
-      layer.visible = l.visible !== false;
-      layer.features = (l.features ?? []).map(f => Object.assign(clone(f), { id: randomID() }));
-      layers.push(layer);
-    }
   } else {
     throw new Error(t("ImportUnknown"));
   }
-  return { layers, view, name };
+  return { layers, view, name, extra };
 }
 
 function pickFile(accept) {
@@ -580,7 +588,18 @@ function exportMap(map) {
       geometry: f.geometry,
       properties: Object.assign({}, f.properties, { layer: l.name, color: f.properties.color || l.color })
     }))),
-    layers: map.layers
+    layers: map.layers,
+    attributes: map.attributes ?? [],
+    viewBy: map.viewBy,
+    startBounds: map.startBounds,
+    kind: map.kind,
+    base: map.base,
+    customUrl: map.customUrl,
+    overlays: map.overlays,
+    image: map.image,
+    imageW: map.imageW,
+    imageH: map.imageH,
+    scale: map.scale
   };
   const fname = `${fileSlug(map.name)}.geojson`;
   host.download(JSON.stringify(data, null, 2), "application/geo+json", fname);
@@ -650,6 +669,7 @@ class MapView {
     if (this.editable) this._setupEditing();
     if (!image) this._addSearch();
     if (!this.editable) this._addLayerToggle();
+    this._addAttrControl();
     if (this.overlay && isGM()) this._addGMControls();
     this._addMeasureControl();
     this.map.on("click", ev => {
@@ -913,6 +933,7 @@ class MapView {
     }
     this._highlight();
     this._refreshLayerToggle();
+    this._refreshAttrControl();
     if (this.editable && this.map.pm.globalEditModeEnabled()) {
       this.map.pm.disableGlobalEditMode();
       this.map.pm.enableGlobalEditMode();
@@ -921,13 +942,16 @@ class MapView {
 
   _makeLayer(f, layer) {
     const p = f.properties;
-    const color = p.color || layer.color;
+    // "view by attribute": objects take the colour of their value, the rest turn grey (or are filtered out)
+    const as = this.attrStyle(f);
+    if (as?.hidden) return null;
+    const color = as ? as.color : p.color || layer.color;
     const style = {
       color,
       weight: Number(p.weight ?? 3),
-      opacity: Number(p.opacity ?? 1),
+      opacity: as?.dim ? 0.45 : Number(p.opacity ?? 1),
       fillColor: color,
-      fillOpacity: Number(p.fillOpacity ?? 0.25),
+      fillOpacity: as ? (as.dim ? 0.06 : Math.max(0.4, Number(p.fillOpacity ?? 0.25))) : Number(p.fillOpacity ?? 0.25),
       dashArray: dashArray(p)
     };
     const g = f.geometry;
@@ -947,19 +971,19 @@ class MapView {
       return null;
     }
     const hint = String(p.hint ?? "").trim();
-    const hintHTML = hint ? `<div class="imaps-tip-hint">${esc(hint).replace(/\n/g, "<br>")}</div>` : "";
+    const hintHTML = (hint ? `<div class="imaps-tip-hint">${esc(hint).replace(/\n/g, "<br>")}</div>` : "") + attrsHTML(this.data, p);
     const nameHTML = p.name ? `<div class="imaps-tip-name">${esc(p.name)}</div>` : "";
-    if (p.name || hint) {
+    if (p.name || hintHTML) {
       const kind = featureKind(f);
       const label = !!p.showLabel && !!p.name;
       // a permanent label shows only the name; the short description joins it while hovering
       l.bindTooltip(label ? nameHTML : nameHTML + hintHTML, {
         permanent: label,
         direction: kind === "marker" ? "top" : "center",
-        className: label ? "imaps-label" : `imaps-hover${hint ? " imaps-has-hint" : ""}`,
+        className: label ? "imaps-label" : `imaps-hover${hintHTML ? " imaps-has-hint" : ""}`,
         sticky: !label && kind !== "marker"
       });
-      if (label && hint) {
+      if (label && hintHTML) {
         l.on("mouseover", () => l.setTooltipContent(nameHTML + hintHTML));
         l.on("mouseout", () => l.setTooltipContent(nameHTML));
       }
@@ -1136,6 +1160,8 @@ class MapView {
       const enriched = await host.enrich(raw);
       html += `<div class="imaps-desc">${enriched}</div>`;
     }
+    const attrRows = attrsHTML(this.data, p);
+    if (attrRows) html += `<div class="imaps-popup-attrs">${attrRows}</div>`;
     const st = featureStats(hit.feature, this.isGeo());
     const facts = [];
     if (st.length != null) facts.push(`<i class="fa-solid fa-ruler"></i> ${esc(this.fmtLength(st.length))}`);
@@ -1977,10 +2003,12 @@ export class MapEditor {
             <nav class="imaps-tabs">
               <a data-tab="layers"><i class="fa-solid fa-layer-group"></i> ${esc(t("TabLayers"))}</a>
               ${gm ? `<a data-tab="feature"><i class="fa-solid fa-draw-polygon"></i> ${esc(t("TabFeature"))}</a>
+              <a data-tab="attrs"><i class="fa-solid fa-tags"></i> ${esc(t("TabAttrs"))}</a>
               <a data-tab="settings"><i class="fa-solid fa-sliders"></i> ${esc(t("TabMap"))}</a>` : ""}
             </nav>
             <section class="imaps-pane" data-pane="layers"></section>
             ${gm ? `<section class="imaps-pane" data-pane="feature"></section>
+            <section class="imaps-pane" data-pane="attrs"></section>
             <section class="imaps-pane" data-pane="settings"></section>` : ""}
           </aside>
         </div>`;
@@ -1996,6 +2024,8 @@ export class MapEditor {
         if (ev.key !== "Enter" || ev.target.tagName !== "INPUT") return;
         ev.preventDefault();
         if (ev.target.dataset.field === "new-layer") panel.querySelector('[data-act="layer-add"]')?.click();
+        else if (ev.target.matches("[data-attr-new]")) panel.querySelector('[data-act="attr-add"]')?.click();
+        else if (ev.target.dataset.attrField === "new-opt") ev.target.closest(".imaps-attr-addopt")?.querySelector('[data-act="attr-opt-add"]')?.click();
         else ev.target.blur();
       });
       // elevation chart: show the hovered point on the map
@@ -2066,6 +2096,7 @@ export class MapEditor {
       if (focused && pane.contains(focused) && focused.matches("input[type=text], textarea, input[type=number]")) return;
       if (this.tab === "layers") pane.innerHTML = this._layersHTML();
       else if (this.tab === "feature") pane.innerHTML = this._featureHTML();
+      else if (this.tab === "attrs") pane.innerHTML = this._attrsHTML();
       else pane.innerHTML = this._settingsHTML();
     }
 
@@ -2163,6 +2194,7 @@ export class MapEditor {
             <textarea data-prop="description" rows="5" placeholder="${esc(t("DescriptionHint"))}">${esc(p.description ?? "")}</textarea></div>
           <div class="form-group stacked"><label>${esc(t("HoverText"))}</label>
             <textarea data-prop="hint" rows="2" maxlength="300" placeholder="${esc(t("HoverTextHint"))}">${esc(p.hint ?? "")}</textarea></div>
+          ${this._featureAttrsHTML(hit)}
           <div class="form-group"><label>${esc(t("Color"))}</label>
             <input type="color" data-prop="color" value="${esc(color)}">
             <a data-act="color-reset" title="${esc(t("UseLayerColor"))}"><i class="fa-solid fa-rotate-left"></i></a></div>
@@ -2374,6 +2406,7 @@ export class MapEditor {
       }
       const a = ev.target.closest("[data-act]");
       if (!a || a.tagName === "SELECT" || a.classList.contains("disabled")) return;
+      if (await this._onAttrClick(a)) return;
       const layerId = a.closest("[data-layer]")?.dataset.layer;
       const layer = layerId ? v.layerData(layerId) : null;
       const d = this.data;
@@ -2622,6 +2655,7 @@ export class MapEditor {
         return v.save();
       }
       if (el.dataset.act === "move-layer") return v.moveFeature(v.selected, el.value);
+      if (this._onAttrChange(el)) return;
       if (el.dataset.act === "link-add") {
         const hit = v.selected && v.find(v.selected);
         if (!hit || !el.value) return;
@@ -2729,8 +2763,11 @@ export class MapEditor {
       const file = await pickFile(IMPORT_ACCEPT);
       if (!file) return;
       try {
-        const { layers } = parseImportFile(file);
+        const { layers, extra } = parseImportFile(file);
         this.data.layers.push(...layers);
+        // keep the attribute definitions the imported objects refer to
+        this.data.attributes ??= [];
+        for (const a of extra?.attributes ?? []) if (!this.data.attributes.some(x => x.id === a.id)) this.data.attributes.push(a);
         const n = layers.reduce((s, l) => s + l.features.length, 0);
         this.view.renderFeatures();
         this.view.save();
@@ -2802,6 +2839,11 @@ function openMapWindow(mapId) {
   return new MapWindowClass(mapId).render({ force: true });
 }
 
+installAttributes(MapView, MapEditor, {
+  t: (k, d) => t(k, d), esc, randomID, L, isGM: () => isGM(), colors: DEFAULT_COLORS,
+  confirm: (title, html) => host.confirm(title, html)
+});
+
 /* -------------------------------------------- */
 /*  Sidebar tab (list of maps)                  */
 /* -------------------------------------------- */
@@ -2861,6 +2903,7 @@ export async function importMapFile() {
     const parsed = parseImportFile(file);
     const m = newMap(parsed.name ?? file.name.replace(/.[^.]+$/, ""));
     if (parsed.layers.length) m.layers = parsed.layers;
+    for (const [k, v] of Object.entries(parsed.extra ?? {})) if (v !== undefined && v !== null) m[k] = v;
     if (parsed.view) {
       m.view = parsed.view;
       m.viewSet = true;

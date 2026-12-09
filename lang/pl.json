@@ -262,6 +262,43 @@
     "SceneActive": "Aktywna scena",
     "SceneView": "Pokaż scenę",
     "SceneLiveHint": "Scena na żywo zawsze pokazuje aktualną mapę; uzgadnia tylko nazwę",
-    "SceneUpdateHint": "Wyrenderuj obraz sceny na nowo z bieżącej mapy, bez usuwania sceny"
+    "SceneUpdateHint": "Wyrenderuj obraz sceny na nowo z bieżącej mapy, bez usuwania sceny",
+    "TabAttrs": "Atrybuty",
+    "Attr": {
+      "Title": "Atrybuty",
+      "Help": "Atrybuty to własne cechy obiektów. „Własny tekst” (np. „Pod kontrolą”) to puste pole w obiekcie, w które wpisujesz cokolwiek – pokazuje się w dymku po najechaniu. „Lista wyboru” (np. Frakcja: Kamarila / Anarchowie / Sabat) ma gotowe opcje z kolorami – mapę można wtedy pokolorować i przefiltrować według niej w okienku „Filtry” w prawym górnym rogu mapy.",
+      "ViewBy": "Filtruj i koloruj mapę według atrybutu",
+      "ViewLayers": "Kolory warstw",
+      "Legend": "Pokaż / ukryj legendę",
+      "NoValue": "bez wartości",
+      "NewOption": "Nowa opcja…",
+      "AddOption": "Dodaj opcję",
+      "Type": "Rodzaj",
+      "TypeChoice": "Lista wyboru",
+      "GMOnly": "Widoczny tylko dla MG (kliknij, aby pokazać graczom)",
+      "ForEveryone": "Widoczny dla graczy (kliknij, aby ukryć)",
+      "Delete": "Usuń atrybut",
+      "DeleteConfirm": "Usunąć atrybut „{name}”? Zniknie też ze wszystkich obiektów na tej mapie.",
+      "DefaultView": "Mapa otwiera się według",
+      "DefaultViewHint": "Tak mapa wygląda na starcie dla wszystkich (także na scenie). Każdy może to zmienić u siebie przyciskiem na mapie.",
+      "None": "Brak atrybutów.",
+      "NoneHint": "Atrybuty (np. „Pod kontrolą” albo frakcję) dodasz w zakładce Atrybuty.",
+      "NewPlaceholder": "Nazwa, np. Pod kontrolą",
+      "Add": "Dodaj",
+      "PresetFactions": "Gotowe: Frakcje (Wampir)",
+      "PresetFactionName": "Frakcja",
+      "Faction": {
+        "camarilla": "Kamarila",
+        "anarchs": "Anarchowie",
+        "sabbat": "Sabat",
+        "independent": "Niezależni",
+        "contested": "Sporne"
+      },
+      "TypeText": "Własny tekst",
+      "TextPlaceholder": "wpisz cokolwiek…",
+      "Dim": "Wyszarz obiekty bez wartości",
+      "DimHint": "Obiekty bez wybranej wartości robią się szare, żeby wyróżnić resztę",
+      "Filters": "Filtry"
+    }
   }
 }

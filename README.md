@@ -14,6 +14,11 @@ uMap-style interactive maps directly inside Foundry VTT (v13).
 - Faster adding: right-click → *add point here*, add a point straight from the place search, drag a journal / actor / scene from the sidebar onto the map.
 - **Object tab**: name, description (with `@UUID` links), a short description shown on hover, color, icon, line width, fill,
   dashed, permanent label, move to another layer, duplicate, edit shape.
+- **Attributes** (own tab): a *free text* field (e.g. *Under control* – type anything per object) or a *choice list*
+  with coloured options (e.g. *Faction*: Camarilla / Anarchs / Sabbat – a ready-made Vampire preset is included).
+  They show in the hover tooltip and popup. The *Filters* box on the map colours objects by a choice list and its
+  legend filters values on and off; objects without a value turn grey (can be switched off).
+  The GM picks the view the map opens with; attributes can be GM-only.
 - **Linked journals** for any point, line or zone – several per object: pick a journal from the list, drop one onto the
   Object tab, or drop it straight onto the object on the map. Clicking the object shows buttons that open them.
 - **Scenes**:
