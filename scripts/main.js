@@ -3105,7 +3105,6 @@ Hooks.on("renderSceneConfig", (app, html) => {
   const target = root.querySelector('[data-tab="basics"] .form-group') ?? root.querySelector(".form-group");
   if (target) target.parentElement.insertBefore(group, target.nextSibling);
 });
-}
 
 /* Attributes shown to the owners of chosen characters: redraw when ownership or folders change. */
 for (const hook of ["createActor", "updateActor", "deleteActor", "updateFolder"]) {
@@ -3116,4 +3115,5 @@ for (const hook of ["createActor", "updateActor", "deleteActor", "updateFolder"]
       else view.renderFeatures();
     }
   });
+}
 }
