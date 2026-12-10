@@ -9,7 +9,7 @@ import {
   installLineTools, ROUTE_PROFILES, dashArray, dashKey, featureStats, fmtDuration, fmtLength,
   elevationHTML, parseXmlImport, toGPX, toKML
 } from "./lines.js";
-import { installAttributes, attrsHTML } from "./attributes.js";
+import { installAttributes, attrsHTML, featureSeen } from "./attributes.js";
 import { getPref, foldedLayers, setFoldedLayers, liveViews } from "./prefs.js";
 
 const MOD = "interactive-maps";
@@ -970,7 +970,7 @@ class MapView {
     const p = f.properties;
     // "view by attribute": objects take the colour of their value, the rest turn grey (or are filtered out)
     const as = this.attrStyle(f);
-    if (as?.hidden) return null;
+    if (as?.hidden || !featureSeen(f.properties)) return null;
     const color = as ? as.color : p.color || layer.color;
     const style = {
       color,
@@ -2138,7 +2138,7 @@ export class MapEditor {
         const shown = v.isLayerShown(l);
         const folded = this._folded.has(l.id);
         const fold = `<a data-act="layer-fold" class="imaps-fold" title="${esc(t(folded ? "Unfold" : "Fold"))}"><i class="fa-solid ${folded ? "fa-caret-right" : "fa-caret-down"}"></i></a>`;
-        const feats = l.features.map(f => `
+        const feats = l.features.filter(f => featureSeen(f.properties)).map(f => `
           <li class="imaps-feat ${f.id === v.selected ? "selected" : ""}" data-feature="${f.id}">
             <i class="${esc(featureIcon(f))}" style="color:${esc(f.properties.color || l.color)}"></i>
             <span>${esc(f.properties.name || t("Unnamed"))}</span>
@@ -2228,6 +2228,7 @@ export class MapEditor {
           <div class="form-group stacked"><label>${esc(t("HoverText"))}</label>
             <textarea data-prop="hint" rows="2" maxlength="300" placeholder="${esc(t("HoverTextHint"))}">${esc(p.hint ?? "")}</textarea></div>
           ${this._featureAttrsHTML(hit)}
+          ${this._featureSeenHTML(hit)}
           <div class="form-group"><label>${esc(t("Color"))}</label>
             <input type="color" data-prop="color" value="${esc(color)}">
             <a data-act="color-reset" title="${esc(t("UseLayerColor"))}"><i class="fa-solid fa-rotate-left"></i></a></div>
@@ -2871,6 +2872,8 @@ function defineMapWindow() {
 }
 
 function openMapWindow(mapId) {
+  // players see maps only on scenes
+  if (!isGM()) return null;
   const m = getMap(mapId);
   if (!m || !(isGM() || m.shared)) return ui.notifications.warn(t("MapNotAvailable"));
   const existing = foundry.applications.instances.get(`imaps-window-${mapId}`);
@@ -3076,7 +3079,17 @@ Hooks.once("init", () => {
   registerSidebarTab();
 });
 
+/* The Maps tab is for the GM only; players see maps on scenes. */
+Hooks.once("setup", () => {
+  if (game.user?.isGM) return;
+  const Sidebar = foundry.applications.sidebar.Sidebar;
+  const tabs = { ...Sidebar.TABS };
+  delete tabs[TAB];
+  Sidebar.TABS = tabs;
+});
+
 Hooks.once("ready", () => {
+  if (!game.user.isGM) document.querySelector(`#sidebar-tabs [data-tab="${TAB}"]`)?.closest("li")?.remove();
   game.socket.on(SOCKET, onSocket);
   game.modules.get(MOD).api = { openMapWindow, getMap, listMaps, createInteractiveScene };
 });

@@ -1082,3 +1082,33 @@ body.imaps-scene-active #ui-left #scene-controls {
   gap: 5px;
   margin: 2px 0;
 }
+.imaps-seen {
+  margin: 2px 0 6px;
+  padding: 4px 6px;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+}
+.imaps-seen > select {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.imaps-seen select[data-viewer-add] {
+  width: 100%;
+}
+.imaps-seen .hint {
+  margin: 4px 0 0;
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+.imaps-feature-attrs a.imaps-seen-toggle {
+  flex: none;
+  width: 20px;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0.6;
+}
+.imaps-feature-attrs a.imaps-seen-toggle.warn,
+.imaps-feature-attrs a.imaps-seen-toggle.active {
+  opacity: 1;
+  color: #f4a300;
+}

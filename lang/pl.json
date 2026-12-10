@@ -275,8 +275,6 @@
       "AddOption": "Dodaj opcję",
       "Type": "Rodzaj",
       "TypeChoice": "Lista wyboru",
-      "GMOnly": "Widoczny tylko dla MG (kliknij, aby pokazać graczom)",
-      "ForEveryone": "Widoczny dla graczy (kliknij, aby ukryć)",
       "Delete": "Usuń atrybut",
       "DeleteConfirm": "Usunąć atrybut „{name}”? Zniknie też ze wszystkich obiektów na tej mapie.",
       "DefaultView": "Mapa otwiera się według",
@@ -299,18 +297,9 @@
       "Dim": "Wyszarz obiekty bez wartości",
       "DimHint": "Obiekty bez wybranej wartości robią się szare, żeby wyróżnić resztę",
       "Filters": "Filtry",
-      "Access": "Kto widzi",
-      "Access_all": "Wszyscy",
-      "Access_gm": "Tylko MG",
-      "Access_actors": "Wybrane postacie",
-      "NoViewers": "Nikt poza MG – dodaj postacie lub foldery",
-      "AddViewer": "+ Dodaj postać lub folder…",
-      "Folders": "Foldery postaci",
-      "Characters": "Postacie",
-      "ViewersHint": "Ten atrybut widzą tylko gracze, którzy mają uprawnienie Właściciel (Owner) do jednej z tych postaci (w folderze liczą się też podfoldery). Postać lub folder możesz też przeciągnąć tu z paska bocznego.",
-      "ViewersOnlyActors": "Tu można upuścić tylko postać albo folder postaci.",
       "ShowLayers": "Włączenie filtra pokazuje warstwy z tym atrybutem",
-      "ShowLayersHint": "Gdy mapa jest kolorowana według tego atrybutu, warstwy z obiektami mającymi wartość są pokazane, nawet jeśli są wyłączone – na czas, gdy filtr jest włączony"
+      "ShowLayersHint": "Gdy mapa jest kolorowana według tego atrybutu, warstwy z obiektami mającymi wartość są pokazane, nawet jeśli są wyłączone – na czas, gdy filtr jest włączony",
+      "Unknown": "Brak danych"
     },
     "Fold": "Zwiń warstwę",
     "Unfold": "Rozwiń warstwę",
@@ -319,6 +308,20 @@
       "TipsView": "Nazwy i opisy po najechaniu",
       "TipsEdit": "Nazwy i opisy po najechaniu w trybie edycji",
       "Note": "Dotyczy wszystkich map, zapisane w tej przeglądarce."
+    },
+    "Seen": {
+      "Title": "Kto widzi ten obiekt",
+      "All": "Wszyscy",
+      "Actors": "Tylko wybrane postacie (i MG)",
+      "OnlyGM": "Na razie tylko MG – dodaj postacie lub foldery",
+      "Add": "+ Dodaj postać lub folder…",
+      "Folders": "Foldery postaci",
+      "Characters": "Postacie",
+      "HintFeature": "Obiekt widzą tylko gracze z uprawnieniem Właściciel (Owner) do jednej z tych postaci (folder obejmuje też podfoldery). Pozostali go nie widzą wcale.",
+      "HintAttr": "Tę wartość widzą tylko gracze z uprawnieniem Właściciel (Owner) do jednej z tych postaci. Pozostali widzą „Brak danych”.",
+      "ValueAll": "Tę wartość widzą wszyscy – kliknij, by wybrać, kto ją zna",
+      "ValueLimited": "Tę wartość znają tylko wybrane postacie – kliknij, by zmienić",
+      "OnlyActors": "Tu można upuścić tylko postać albo folder postaci."
     }
   }
 }

@@ -7,9 +7,12 @@
  * objects without one keep their colours (or turn grey when "grey out the rest" is ticked), and each
  * value can be filtered out in the legend. Only choice attributes can colour the map.
  *
- * Map data:     map.attributes = [{ id, name, type, access: "all"|"gm"|"actors", viewers: [actor or folder uuids], showLayers, options: [{ id, name, color }] }]
+ * Map data:     map.attributes = [{ id, name, type, showLayers, options: [{ id, name, color }] }] – seen by everyone
  *               map.viewBy = attribute id the map opens coloured by (optional)
  * Object data:  feature.properties.attrs = { [attributeId]: "text" | optionId }
+ *               feature.properties.seenBy = [actor / actor folder uuids] – only their owners (and the GM) see the
+ *                 object; missing = everyone, [] = GM only
+ *               feature.properties.attrSeen = { [attributeId]: [uuids] } – the same for one value; others get "No data"
  */
 
 let ctx;
@@ -26,7 +29,6 @@ export function factionPreset() {
     name: t("Attr.PresetFactionName"),
     type: "choice",
     color: "#e6194b",
-    gmOnly: false,
     options: [
       ["Attr.Faction.camarilla", "#1f4fbf"],
       ["Attr.Faction.anarchs", "#d62828"],
@@ -41,25 +43,29 @@ export const isChoice = a => a?.type === "choice";
 
 import { getPref, setPref, liveViews } from "./prefs.js";
 
-/** Who sees an attribute: "all", "gm" or "actors" (owners of the chosen characters / folders). */
-export const accessOf = a => a?.access ?? (a?.gmOnly ? "gm" : "all");
+export const UNKNOWN = "__unknown";
 
-/** May this user see the attribute? The GM sees everything. */
-export function canSeeAttr(a) {
-  if (ctx.isGM()) return true;
-  const access = accessOf(a);
-  if (access === "gm") return false;
-  if (access === "actors") return !!ctx.ownsAny?.(a.viewers ?? []);
-  return true;
+/**
+ * May this user see something limited to these characters / actor folders? A missing list means everyone;
+ * otherwise only players who own (Owner) one of the characters, or a character inside one of the folders.
+ * The GM sees everything.
+ */
+export function seenByMe(list) {
+  if (!Array.isArray(list) || ctx.isGM()) return true;
+  return !!ctx.ownsAny?.(list);
 }
 
-/** Attributes this user may see. */
+/** May this user see the object at all? */
+export const featureSeen = props => seenByMe(props?.seenBy);
+
+/** Attributes (filters) are seen by everyone; single values can be limited per object. */
 export function visibleAttrs(map) {
-  return (map?.attributes ?? []).filter(canSeeAttr);
+  return map?.attributes ?? [];
 }
 
 /** { key, label, color } of an object's value for one attribute, or null when it has none. */
 export function attrValue(attr, props) {
+  if (!seenByMe(props?.attrSeen?.[attr.id])) return { key: UNKNOWN, label: t("Attr.Unknown"), color: DIM, unknown: true };
   const v = props?.attrs?.[attr.id];
   if (!isChoice(attr)) {
     if (v === true) return { key: "yes", label: "", color: null };
@@ -99,6 +105,7 @@ const viewMethods = {
     const val = attrValue(a, f.properties);
     const key = val?.key ?? NONE;
     if (this.attrFilter?.has(key)) return { hidden: true };
+    if (val?.unknown) return { color: DIM, dim: true };
     if (val) return { color: val.color, dim: false };
     // objects without a value keep their own look unless "grey out the rest" is ticked
     return getPref("greyOut") ? { color: DIM, dim: true } : null;
@@ -108,7 +115,7 @@ const viewMethods = {
   forcedLayer(layer) {
     const a = this.viewByAttr();
     if (!a?.showLayers) return false;
-    return layer.features.some(f => attrValue(a, f.properties));
+    return layer.features.some(f => featureSeen(f.properties) && attrValue(a, f.properties) && !attrValue(a, f.properties).unknown);
   },
 
   setViewBy(id) {
@@ -170,11 +177,13 @@ const viewMethods = {
       for (const layer of this.data.layers) {
         if (!this.isLayerShown(layer)) continue;
         for (const f of layer.features) {
+          if (!featureSeen(f.properties)) continue;
           const key = attrValue(cur, f.properties)?.key ?? NONE;
           counts.set(key, (counts.get(key) ?? 0) + 1);
         }
       }
       const rows = (cur.options ?? []).map(o => ({ key: o.id, name: o.name, color: o.color }));
+      if (counts.get(UNKNOWN)) rows.push({ key: UNKNOWN, name: t("Attr.Unknown"), color: DIM });
       rows.push({ key: NONE, name: t("Attr.NoValue"), color: DIM });
       html += `<ul class="imaps-attr-legend">${rows.map(r => `<li><label>
           <input type="checkbox" data-attr-key="${esc(r.key)}" ${this.attrFilter?.has(r.key) ? "" : "checked"}>
@@ -226,13 +235,6 @@ const editorMethods = {
           </select>
           <a data-act="attr-delete" title="${esc(t("Attr.Delete"))}"><i class="fa-solid fa-trash"></i></a>
         </div>
-        <div class="imaps-attr-access">
-          <label>${esc(t("Attr.Access"))}</label>
-          <select data-attr-field="access">
-            ${["all", "gm", "actors"].map(k => `<option value="${k}" ${accessOf(a) === k ? "selected" : ""}>${esc(t(`Attr.Access_${k}`))}</option>`).join("")}
-          </select>
-        </div>
-        ${accessOf(a) === "actors" ? this._viewersHTML(a) : ""}
         ${isChoice(a) ? `<label class="imaps-attr-showlayers" title="${esc(t("Attr.ShowLayersHint"))}">
           <input type="checkbox" data-attr-field="showLayers" ${a.showLayers ? "checked" : ""}> ${esc(t("Attr.ShowLayers"))}</label>` : ""}
         ${opts}</li>`;
@@ -257,42 +259,76 @@ const editorMethods = {
       <button type="button" data-act="attr-preset"><i class="fa-solid fa-chess-rook"></i> ${esc(t("Attr.PresetFactions"))}</button>`;
   },
 
-  /** The characters / actor folders whose owners see an attribute. */
-  _viewersHTML(a) {
-    const viewers = a.viewers ?? [];
-    const choices = ctx.actorChoices?.() ?? [];
-    const icon = uuid => (uuid.startsWith("Folder.") ? "fa-solid fa-folder" : "fa-solid fa-user");
-    const opt = c => `<option value="${esc(c.uuid)}">${esc(c.name)}</option>`;
-    const free = choices.filter(c => !viewers.includes(c.uuid));
-    return `<div class="imaps-attr-viewers" data-viewers-drop>
-      <div class="imaps-chips">${viewers.map(uuid => `<span class="imaps-chip" data-uuid="${esc(uuid)}">
+  /**
+   * "Who sees it" picker for the selected object ("feature") or one of its values ("attr:<id>"):
+   * everyone, or only the owners of chosen characters / actor folders.
+   */
+  _seenHTML(target, list) {
+    const limited = Array.isArray(list);
+    const icon = uuid => (String(uuid).startsWith("Folder.") ? "fa-solid fa-folder" : "fa-solid fa-user");
+    let body = "";
+    if (limited) {
+      const choices = ctx.actorChoices?.() ?? [];
+      const free = choices.filter(c => !list.includes(c.uuid));
+      const opt = c => `<option value="${esc(c.uuid)}">${esc(c.name)}</option>`;
+      body = `<div class="imaps-chips">${list.map(uuid => `<span class="imaps-chip" data-uuid="${esc(uuid)}">
           <i class="${icon(uuid)}"></i> ${esc(ctx.docName?.(uuid) ?? uuid)}
-          <a data-act="attr-viewer-del" title="${esc(t("Remove"))}"><i class="fa-solid fa-xmark"></i></a></span>`).join("")
-        || `<span class="muted">${esc(t("Attr.NoViewers"))}</span>`}</div>
-      ${choices.length ? `<select data-attr-field="viewer-add">
-        <option value="">${esc(t("Attr.AddViewer"))}</option>
-        ${free.some(c => c.folder) ? `<optgroup label="${esc(t("Attr.Folders"))}">${free.filter(c => c.folder).map(opt).join("")}</optgroup>` : ""}
-        ${free.some(c => !c.folder) ? `<optgroup label="${esc(t("Attr.Characters"))}">${free.filter(c => !c.folder).map(opt).join("")}</optgroup>` : ""}
+          <a data-act="viewer-del" title="${esc(t("Remove"))}"><i class="fa-solid fa-xmark"></i></a></span>`).join("")
+        || `<span class="muted">${esc(t("Seen.OnlyGM"))}</span>`}</div>
+      ${free.length ? `<select data-viewer-add>
+        <option value="">${esc(t("Seen.Add"))}</option>
+        ${free.some(c => c.folder) ? `<optgroup label="${esc(t("Seen.Folders"))}">${free.filter(c => c.folder).map(opt).join("")}</optgroup>` : ""}
+        ${free.some(c => !c.folder) ? `<optgroup label="${esc(t("Seen.Characters"))}">${free.filter(c => !c.folder).map(opt).join("")}</optgroup>` : ""}
       </select>` : ""}
-      <p class="hint">${esc(t("Attr.ViewersHint"))}</p>
-    </div>`;
+      <p class="hint">${esc(t(target === "feature" ? "Seen.HintFeature" : "Seen.HintAttr"))}</p>`;
+    }
+    return `<div class="imaps-seen" data-seen-target="${esc(target)}" data-viewers-drop>
+      <select data-seen-mode>
+        <option value="all" ${limited ? "" : "selected"}>${esc(t("Seen.All"))}</option>
+        <option value="actors" ${limited ? "selected" : ""}>${esc(t("Seen.Actors"))}</option>
+      </select>${body}</div>`;
   },
 
-  /** An actor or actor folder dropped on an attribute: its owners may see it. */
+  /** The "Who sees this object" section of the Object tab. */
+  _featureSeenHTML(hit) {
+    return `<div class="form-group stacked imaps-feature-seen"><label><i class="fa-solid fa-eye"></i> ${esc(t("Seen.Title"))}</label>
+      ${this._seenHTML("feature", hit.feature.properties.seenBy)}</div>`;
+  },
+
+  /** Change the "who sees" list of the picker `el` belongs to: fn(current list or undefined) → new list or undefined. */
+  _setSeen(el, fn) {
+    const v = this.view;
+    const hit = v.selected && v.find(v.selected);
+    const target = el.closest("[data-seen-target]")?.dataset.seenTarget;
+    if (!hit || !target) return;
+    const p = hit.feature.properties;
+    if (target === "feature") {
+      const next = fn(p.seenBy);
+      v.updateFeature(v.selected, { seenBy: next === undefined ? null : next });
+    } else {
+      const id = target.slice(5);
+      const seen = { ...(p.attrSeen ?? {}) };
+      const next = fn(seen[id]);
+      if (next === undefined) delete seen[id];
+      else seen[id] = next;
+      v.updateFeature(v.selected, { attrSeen: Object.keys(seen).length ? seen : null });
+    }
+    v._refreshAttrControl();
+    this.renderPanel();
+  },
+
+  /** An actor or actor folder dropped on a "who sees" picker. */
   async _onAttrDrop(ev) {
     const zone = ev.target.closest("[data-viewers-drop]");
     if (!zone) return false;
     ev.preventDefault();
-    const attr = this._attrData(zone);
     const doc = await ctx.dropDoc?.(ev);
-    if (!attr || !doc) return true;
+    if (!doc) return true;
     if (doc.documentName !== "Actor" && !(doc.documentName === "Folder" && doc.type === "Actor")) {
-      ctx.notify?.("warn", t("Attr.ViewersOnlyActors"));
+      ctx.notify?.("warn", t("Seen.OnlyActors"));
       return true;
     }
-    attr.viewers ??= [];
-    if (!attr.viewers.includes(doc.uuid)) attr.viewers.push(doc.uuid);
-    this._attrsChanged();
+    this._setSeen(zone, cur => [...new Set([...(cur ?? []), doc.uuid])]);
     return true;
   },
 
@@ -305,15 +341,20 @@ const editorMethods = {
     return `<div class="form-group stacked imaps-feature-attrs"><label>${esc(t("Attr.Title"))}</label>
       ${attrs.map(a => {
         const v = p.attrs?.[a.id];
+        const seen = p.attrSeen?.[a.id];
+        const open = this._seenOpen === a.id;
+        const lock = `<a data-act="seen-toggle" data-attr-id="${a.id}" class="imaps-seen-toggle ${Array.isArray(seen) ? "warn" : ""} ${open ? "active" : ""}"
+          title="${esc(t(Array.isArray(seen) ? "Seen.ValueLimited" : "Seen.ValueAll"))}"><i class="fa-solid ${Array.isArray(seen) ? "fa-user-lock" : "fa-eye"}"></i></a>`;
+        const picker = open ? this._seenHTML(`attr:${a.id}`, seen) : "";
         if (!isChoice(a)) return `<div class="imaps-attr-choice"><span>${esc(a.name)}</span>
-          <input type="text" data-feature-attr="${a.id}" value="${esc(v === true ? "✓" : (v ?? ""))}" placeholder="${esc(t("Attr.TextPlaceholder"))}"></div>`;
+          <input type="text" data-feature-attr="${a.id}" value="${esc(v === true ? "✓" : (v ?? ""))}" placeholder="${esc(t("Attr.TextPlaceholder"))}">${lock}</div>${picker}`;
         const cur = (a.options ?? []).find(o => o.id === v);
         return `<div class="imaps-attr-choice"><span>${esc(a.name)}</span>
           <span class="imaps-swatch" style="background:${esc(cur?.color ?? "transparent")}"></span>
           <select data-feature-attr="${a.id}">
             <option value="">—</option>
             ${(a.options ?? []).map(o => `<option value="${o.id}" ${o.id === v ? "selected" : ""}>${esc(o.name)}</option>`).join("")}
-          </select></div>`;
+          </select>${lock}</div>${picker}`;
       }).join("")}</div>`;
   },
 
@@ -334,6 +375,16 @@ const editorMethods = {
   async _onAttrClick(a) {
     const d = this.data;
     const act = a.dataset.act;
+    if (act === "seen-toggle") {
+      this._seenOpen = this._seenOpen === a.dataset.attrId ? null : a.dataset.attrId;
+      this.renderPanel();
+      return true;
+    }
+    if (act === "viewer-del") {
+      const uuid = a.closest("[data-uuid]")?.dataset.uuid;
+      this._setSeen(a, cur => (cur ?? []).filter(u => u !== uuid));
+      return true;
+    }
     if (!act?.startsWith("attr-")) return false;
     d.attributes ??= [];
     const attr = this._attrData(a);
@@ -343,14 +394,11 @@ const editorMethods = {
         const type = this.root.querySelector("[data-attr-newtype]")?.value ?? "text";
         const name = input?.value.trim();
         if (!name) return input?.focus(), true;
-        d.attributes.push({ id: ctx.randomID(), name, type, gmOnly: false, options: [] });
+        d.attributes.push({ id: ctx.randomID(), name, type, options: [] });
         break;
       }
       case "attr-preset":
         d.attributes.push(factionPreset());
-        break;
-      case "attr-viewer-del":
-        if (attr) attr.viewers = (attr.viewers ?? []).filter(u => u !== a.closest("[data-uuid]")?.dataset.uuid);
         break;
       case "attr-delete": {
         if (!attr) return true;
@@ -399,6 +447,14 @@ const editorMethods = {
   _onAttrChange(el) {
     const d = this.data;
     const v = this.view;
+    if (el.matches("[data-seen-mode]")) {
+      this._setSeen(el, cur => (el.value === "actors" ? cur ?? [] : undefined));
+      return true;
+    }
+    if (el.matches("[data-viewer-add]")) {
+      if (el.value) this._setSeen(el, cur => [...new Set([...(cur ?? []), el.value])]);
+      return true;
+    }
     if (el.dataset.featureAttr) {
       const hit = v.selected && v.find(v.selected);
       if (!hit) return true;
@@ -431,15 +487,7 @@ const editorMethods = {
       // values of the other type no longer make sense
       for (const l of d.layers) for (const f of l.features) if (f.properties.attrs) delete f.properties.attrs[attr.id];
     } else if (field === "color") attr.color = el.value;
-    else if (field === "access") {
-      attr.access = el.value;
-      delete attr.gmOnly;
-      attr.viewers ??= [];
-    } else if (field === "viewer-add") {
-      if (!el.value) return true;
-      attr.viewers ??= [];
-      if (!attr.viewers.includes(el.value)) attr.viewers.push(el.value);
-    } else if (field === "showLayers") attr.showLayers = el.checked;
+    else if (field === "showLayers") attr.showLayers = el.checked;
     else if (el.dataset.optField) {
       const o = (attr.options ?? []).find(x => x.id === el.closest("[data-opt]")?.dataset.opt);
       if (!o) return true;

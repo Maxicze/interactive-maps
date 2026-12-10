@@ -275,8 +275,6 @@
       "AddOption": "Add option",
       "Type": "Type",
       "TypeChoice": "Choice list",
-      "GMOnly": "Visible to the GM only (click to show players)",
-      "ForEveryone": "Visible to players (click to hide)",
       "Delete": "Delete attribute",
       "DeleteConfirm": "Delete the attribute \"{name}\"? It is also removed from every object on this map.",
       "DefaultView": "Map opens showing",
@@ -299,18 +297,9 @@
       "Dim": "Grey out objects without a value",
       "DimHint": "Objects without a chosen value turn grey so the rest stand out",
       "Filters": "Filters",
-      "Access": "Who sees it",
-      "Access_all": "Everyone",
-      "Access_gm": "GM only",
-      "Access_actors": "Chosen characters",
-      "NoViewers": "Nobody but the GM – add characters or folders",
-      "AddViewer": "+ Add a character or folder…",
-      "Folders": "Character folders",
-      "Characters": "Characters",
-      "ViewersHint": "Only players with Owner permission on one of these characters see this attribute (a folder includes its subfolders). You can also drag a character or folder here from the sidebar.",
-      "ViewersOnlyActors": "Only a character or a character folder can be dropped here.",
       "ShowLayers": "Turning this filter on shows the layers with this attribute",
-      "ShowLayersHint": "While the map is coloured by this attribute, layers with objects that have a value are shown even if they are switched off"
+      "ShowLayersHint": "While the map is coloured by this attribute, layers with objects that have a value are shown even if they are switched off",
+      "Unknown": "No data"
     },
     "Fold": "Fold layer",
     "Unfold": "Unfold layer",
@@ -319,6 +308,20 @@
       "TipsView": "Names and descriptions on hover",
       "TipsEdit": "Names and descriptions on hover while editing",
       "Note": "Applies to all maps, saved in this browser."
+    },
+    "Seen": {
+      "Title": "Who sees this object",
+      "All": "Everyone",
+      "Actors": "Only chosen characters (and the GM)",
+      "OnlyGM": "Only the GM for now – add characters or folders",
+      "Add": "+ Add a character or folder…",
+      "Folders": "Character folders",
+      "Characters": "Characters",
+      "HintFeature": "Only players with Owner permission on one of these characters see the object (a folder includes its subfolders). Others don't see it at all.",
+      "HintAttr": "Only players with Owner permission on one of these characters see this value. Others see \"No data\".",
+      "ValueAll": "Everyone sees this value – click to choose who knows it",
+      "ValueLimited": "Only chosen characters know this value – click to change",
+      "OnlyActors": "Only a character or a character folder can be dropped here."
     }
   }
 }

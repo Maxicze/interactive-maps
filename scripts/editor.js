@@ -151,6 +151,34 @@ async function loadMaps() {
   maps = rec ? JSON.parse(rec.value) ?? {} : {};
 }
 
+/** Characters and character folders for the "who sees it" pickers. */
+let actorChoices = [];
+const docNames = new Map();
+
+async function loadActors() {
+  try {
+    const [actors, folders] = await Promise.all([
+      request("Actor", "get", { query: {}, index: true, indexFields: ["name", "folder"] }),
+      request("Folder", "get", { query: { type: "Actor" } })
+    ]);
+    const byId = new Map((folders ?? []).map(fd => [fd._id, fd]));
+    const path = fd => (fd.folder && byId.has(fd.folder) ? `${path(byId.get(fd.folder))} / ${fd.name}` : fd.name);
+    const fl = (folders ?? []).map(fd => ({ uuid: `Folder.${fd._id}`, name: path(fd), folder: true }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const al = (actors ?? []).map(a => {
+      const fd = a.folder && byId.get(a.folder);
+      return { uuid: `Actor.${a._id}`, name: fd ? `${a.name} (${fd.name})` : a.name, folder: false };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    actorChoices = [...fl, ...al];
+    docNames.clear();
+    for (const fd of fl) docNames.set(fd.uuid, fd.name);
+    for (const a of actors ?? []) docNames.set(`Actor.${a._id}`, a.name);
+  } catch (err) {
+    console.warn("Interactive Maps | could not load characters", err);
+    actorChoices = [];
+  }
+}
+
 async function saveMaps(all) {
   maps = all;
   const value = JSON.stringify(all);
@@ -236,7 +264,9 @@ function installHost() {
     ]),
     enrich: html => html.replace(/@UUID\[[^\]]+\]\{([^}]*)\}/g, "<b>$1</b>").replace(/@UUID\[[^\]]+\]/g, ""),
     dropDoc: async () => null,
-    linkName: () => t("Web.LinkedInFoundry"),
+    linkName: uuid => docNames.get(uuid) ?? t("Web.LinkedInFoundry"),
+    actorChoices: () => actorChoices,
+    ownsAny: () => true,
     journalList: () => [],
     openLink: () => toast("info", t("Web.LinksOnlyInFoundry")),
     pickImage: async () => null,
@@ -432,7 +462,7 @@ async function start() {
   user = (await request("User", "get", { query: { _id: session.userId } }))?.[0] ?? null;
   if (!user) return showLogin();
   if ((user.role ?? 0) < GM_ROLE) return showLogin(t("Web.GMOnlyAccess"));
-  await loadMaps();
+  await Promise.all([loadMaps(), loadActors()]);
   renderShell();
   setStatus(true);
   const wanted = location.hash.slice(1);
