@@ -299,6 +299,14 @@
       "Dim": "Wyszarz obiekty bez wartości",
       "DimHint": "Obiekty bez wybranej wartości robią się szare, żeby wyróżnić resztę",
       "Filters": "Filtry"
+    },
+    "Fold": "Zwiń warstwę",
+    "Unfold": "Rozwiń warstwę",
+    "Prefs": {
+      "Title": "Preferencje",
+      "TipsView": "Nazwy i opisy po najechaniu",
+      "TipsEdit": "Nazwy i opisy po najechaniu w trybie edycji",
+      "Note": "Dotyczy wszystkich map, zapisane w tej przeglądarce."
     }
   }
 }

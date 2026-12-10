@@ -19,6 +19,9 @@ uMap-style interactive maps directly inside Foundry VTT (v13).
   They show in the hover tooltip and popup. The *Filters* box on the map colours objects by a choice list and its
   legend filters values on and off; objects without a value turn grey (can be switched off).
   The GM picks the view the map opens with; attributes can be GM-only.
+- **Preferences** (fold-out under *Filters*, for all maps, saved in your browser): hover names and descriptions
+  while viewing and while editing (off while editing by default), and greying out objects without a value.
+- Layers can be folded in the Layers tab (remembered per map).
 - **Linked journals** for any point, line or zone – several per object: pick a journal from the list, drop one onto the
   Object tab, or drop it straight onto the object on the map. Clicking the object shows buttons that open them.
 - **Scenes**:

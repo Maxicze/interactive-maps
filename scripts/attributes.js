@@ -39,6 +39,8 @@ export function factionPreset() {
 
 export const isChoice = a => a?.type === "choice";
 
+import { getPref, setPref, liveViews } from "./prefs.js";
+
 /** Attributes this user may see. */
 export function visibleAttrs(map) {
   return (map?.attributes ?? []).filter(a => ctx.isGM() || !a.gmOnly);
@@ -87,7 +89,7 @@ const viewMethods = {
     if (this.attrFilter?.has(key)) return { hidden: true };
     if (val) return { color: val.color, dim: false };
     // objects without a value keep their own look unless "grey out the rest" is ticked
-    return this.attrDim !== false ? { color: DIM, dim: true } : null;
+    return getPref("greyOut") ? { color: DIM, dim: true } : null;
   },
 
   setViewBy(id) {
@@ -107,10 +109,7 @@ const viewMethods = {
         div.addEventListener("change", ev => {
           const el = ev.target;
           if (el.matches("select[data-view-by]")) return view.setViewBy(el.value);
-          if (el.matches("input[data-attr-dim]")) {
-            view.attrDim = el.checked;
-            return view.renderFeatures();
-          }
+          if (el.matches("input[data-pref]")) return setPref(el.dataset.pref, el.checked);
           if (el.matches("input[data-attr-key]")) {
             view.attrFilter ??= new Set();
             if (el.checked) view.attrFilter.delete(el.dataset.attrKey);
@@ -119,15 +118,18 @@ const viewMethods = {
           }
         });
         div.addEventListener("click", ev => {
-          if (!ev.target.closest("[data-act='attr-collapse']")) return;
+          const a = ev.target.closest("[data-act='attr-collapse'], [data-act='prefs-toggle']");
+          if (!a) return;
           ev.preventDefault();
-          view._attrCollapsed = !view._attrCollapsed;
+          if (a.dataset.act === "prefs-toggle") view._prefsOpen = !view._prefsOpen;
+          else view._attrCollapsed = !view._attrCollapsed;
           view._refreshAttrControl();
         });
         return div;
       }
     });
     this._attrControl = new Ctl({ position: "topright" }).addTo(this.map);
+    liveViews.add(this);
     this._refreshAttrControl();
   },
 
@@ -135,10 +137,9 @@ const viewMethods = {
     const div = this._attrControl?.getContainer();
     if (!div) return;
     const attrs = visibleAttrs(this.data).filter(isChoice);
-    div.style.display = attrs.length ? "" : "none";
-    if (!attrs.length) return (div.innerHTML = "");
-    const cur = this.viewByAttr();
-    let html = `<div class="imaps-attr-view-head"><span class="imaps-attr-view-title"><i class="fa-solid fa-filter"></i> ${esc(t("Attr.Filters"))}</span>
+    const cur = attrs.length ? this.viewByAttr() : null;
+    let html = "";
+    if (attrs.length) html += `<div class="imaps-attr-view-head"><span class="imaps-attr-view-title"><i class="fa-solid fa-filter"></i> ${esc(t("Attr.Filters"))}</span>
       <select data-view-by title="${esc(t("Attr.ViewBy"))}">
         <option value="">${esc(t("Attr.ViewLayers"))}</option>
         ${attrs.map(a => `<option value="${a.id}" ${cur?.id === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}
@@ -160,9 +161,21 @@ const viewMethods = {
           <input type="checkbox" data-attr-key="${esc(r.key)}" ${this.attrFilter?.has(r.key) ? "" : "checked"}>
           <span class="imaps-swatch" style="background:${esc(r.color)}"></span>
           <span class="imaps-attr-name">${esc(r.name)}</span>
-          <span class="imaps-count">${counts.get(r.key) ?? 0}</span></label></li>`).join("")}</ul>
-        <label class="imaps-attr-dim" title="${esc(t("Attr.DimHint"))}"><input type="checkbox" data-attr-dim ${this.attrDim !== false ? "checked" : ""}> ${esc(t("Attr.Dim"))}</label>`;
+          <span class="imaps-count">${counts.get(r.key) ?? 0}</span></label></li>`).join("")}</ul>`;
     }
+    const pref = (key, label, hint = "") => `<label class="imaps-pref" ${hint ? `title="${esc(hint)}"` : ""}>
+      <input type="checkbox" data-pref="${key}" ${getPref(key) ? "checked" : ""}> ${esc(label)}</label>`;
+    html += `<div class="imaps-prefs ${attrs.length ? "" : "alone"}">
+      <a href="#" class="imaps-prefs-head" data-act="prefs-toggle">
+        <i class="fa-solid fa-sliders"></i> ${esc(t("Prefs.Title"))}
+        <i class="fa-solid ${this._prefsOpen ? "fa-chevron-up" : "fa-chevron-down"}"></i></a>
+      ${this._prefsOpen ? `<div class="imaps-prefs-body">
+        ${pref("tipsView", t("Prefs.TipsView"))}
+        ${ctx.isGM() ? pref("tipsEdit", t("Prefs.TipsEdit")) : ""}
+        ${attrs.length ? pref("greyOut", t("Attr.Dim"), t("Attr.DimHint")) : ""}
+        <div class="imaps-prefs-note">${esc(t("Prefs.Note"))}</div>
+      </div>` : ""}
+    </div>`;
     div.innerHTML = html;
   }
 };

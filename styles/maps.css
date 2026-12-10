@@ -975,24 +975,60 @@ body.imaps-scene-active #ui-left #scene-controls {
 .imaps-feature-attrs .imaps-attr-choice select {
   flex: 0 0 55%;
 }
-.imaps-attr-dim {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid #ddd;
-  cursor: pointer;
-}
-.imaps-attr-dim input {
-  margin: 0;
-  width: 13px;
-  height: 13px;
-}
 .imaps-feature-attrs .imaps-attr-choice input[type="text"] {
   flex: 0 0 55%;
 }
 .imaps-attr-view-title {
   font-weight: bold;
   white-space: nowrap;
+}
+.imaps-prefs {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #ddd;
+}
+.imaps-prefs.alone {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.leaflet-container .imaps-attr-view a.imaps-prefs-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: auto;
+  line-height: 1.6;
+  border: none;
+  background: none;
+  color: #333;
+  font-weight: bold;
+  text-align: left;
+}
+.imaps-prefs-head .fa-chevron-up,
+.imaps-prefs-head .fa-chevron-down {
+  margin-left: auto;
+  font-size: 0.8em;
+}
+.imaps-pref {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 0;
+  cursor: pointer;
+}
+.imaps-pref input {
+  margin: 0;
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.imaps-prefs-note {
+  margin-top: 2px;
+  color: #777;
+  font-size: 0.9em;
+}
+.imaps-layer-head a.imaps-fold {
+  width: 12px;
+  text-align: center;
 }

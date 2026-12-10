@@ -299,6 +299,14 @@
       "Dim": "Grey out objects without a value",
       "DimHint": "Objects without a chosen value turn grey so the rest stand out",
       "Filters": "Filters"
+    },
+    "Fold": "Fold layer",
+    "Unfold": "Unfold layer",
+    "Prefs": {
+      "Title": "Preferences",
+      "TipsView": "Names and descriptions on hover",
+      "TipsEdit": "Names and descriptions on hover while editing",
+      "Note": "Applies to all maps, saved in this browser."
     }
   }
 }

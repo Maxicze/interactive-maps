@@ -10,6 +10,7 @@ import {
   elevationHTML, parseXmlImport, toGPX, toKML
 } from "./lines.js";
 import { installAttributes, attrsHTML } from "./attributes.js";
+import { getPref, foldedLayers, setFoldedLayers } from "./prefs.js";
 
 const MOD = "interactive-maps";
 const SOCKET = `module.${MOD}`;
@@ -973,9 +974,11 @@ class MapView {
     const hint = String(p.hint ?? "").trim();
     const hintHTML = (hint ? `<div class="imaps-tip-hint">${esc(hint).replace(/\n/g, "<br>")}</div>` : "") + attrsHTML(this.data, p);
     const nameHTML = p.name ? `<div class="imaps-tip-name">${esc(p.name)}</div>` : "";
-    if (p.name || hintHTML) {
+    // hover tooltips follow the personal preference (separately for viewing and editing)
+    const tips = getPref(this.editable ? "tipsEdit" : "tipsView");
+    const label = !!p.showLabel && !!p.name;
+    if (label || (tips && (p.name || hintHTML))) {
       const kind = featureKind(f);
-      const label = !!p.showLabel && !!p.name;
       // a permanent label shows only the name; the short description joins it while hovering
       l.bindTooltip(label ? nameHTML : nameHTML + hintHTML, {
         permanent: label,
@@ -983,7 +986,7 @@ class MapView {
         className: label ? "imaps-label" : `imaps-hover${hintHTML ? " imaps-has-hint" : ""}`,
         sticky: !label && kind !== "marker"
       });
-      if (label && hintHTML) {
+      if (label && hintHTML && tips) {
         l.on("mouseover", () => l.setTooltipContent(nameHTML + hintHTML));
         l.on("mouseout", () => l.setTooltipContent(nameHTML));
       }
@@ -2105,8 +2108,11 @@ export class MapEditor {
     _layersHTML() {
       const v = this.view;
       const gm = isGM();
+      this._folded ??= foldedLayers(v.mapId);
       const rows = this.data.layers.filter(l => gm || !l.hidden).map((l, i, arr) => {
         const shown = v.isLayerShown(l);
+        const folded = this._folded.has(l.id);
+        const fold = `<a data-act="layer-fold" class="imaps-fold" title="${esc(t(folded ? "Unfold" : "Fold"))}"><i class="fa-solid ${folded ? "fa-caret-right" : "fa-caret-down"}"></i></a>`;
         const feats = l.features.map(f => `
           <li class="imaps-feat ${f.id === v.selected ? "selected" : ""}" data-feature="${f.id}">
             <i class="${esc(featureIcon(f))}" style="color:${esc(f.properties.color || l.color)}"></i>
@@ -2115,12 +2121,13 @@ export class MapEditor {
         if (!gm) {
           return `<li class="imaps-layer" data-layer="${l.id}">
             <div class="imaps-layer-head">
+              ${fold}
               <a data-act="toggle-local" title="${esc(t("ToggleLayer"))}"><i class="fa-solid ${shown ? "fa-eye" : "fa-eye-slash"}"></i></a>
               <span class="imaps-swatch" style="background:${esc(l.color)}"></span>
               <span class="imaps-layer-name">${esc(l.name)}</span>
               <span class="imaps-count">${l.features.length}</span>
             </div>
-            <ul class="imaps-feats">${feats}</ul>
+            ${folded ? "" : `<ul class="imaps-feats">${feats}</ul>`}
           </li>`;
         }
         const active = l.id === v.activeLayerId;
@@ -2133,6 +2140,7 @@ export class MapEditor {
           </div>` : "";
         return `<li class="imaps-layer ${active ? "active" : ""}" data-layer="${l.id}">
           <div class="imaps-layer-head" data-act="activate" title="${esc(t("ActiveLayer"))}">
+            ${fold}
             <input type="radio" name="imaps-active" ${active ? "checked" : ""} title="${esc(t("ActiveLayer"))}">
             <a data-act="toggle-visible" title="${esc(t("ToggleLayer"))}"><i class="fa-solid ${l.visible ? "fa-eye" : "fa-eye-slash"}"></i></a>
             <input type="color" data-field="layer-color" value="${esc(l.color)}" title="${esc(t("Color"))}">
@@ -2142,7 +2150,7 @@ export class MapEditor {
             <a data-act="layer-delete" title="${esc(t("DeleteLayer"))}"><i class="fa-solid fa-trash"></i></a>
           </div>
           ${tools}
-          <ul class="imaps-feats">${feats || `<li class="muted">${esc(t("EmptyLayer"))}</li>`}</ul>
+          ${folded ? "" : `<ul class="imaps-feats">${feats || `<li class="muted">${esc(t("EmptyLayer"))}</li>`}</ul>`}
         </li>`;
       }).join("");
       return `
@@ -2431,6 +2439,12 @@ export class MapEditor {
         }
         case "feature-duplicate":
           v.duplicateFeature(v.selected);
+          break;
+        case "layer-fold":
+          if (this._folded.has(layer.id)) this._folded.delete(layer.id);
+          else this._folded.add(layer.id);
+          setFoldedLayers(v.mapId, this._folded);
+          this.renderPanel();
           break;
         case "toggle-local": {
           const shown = v.isLayerShown(layer);
