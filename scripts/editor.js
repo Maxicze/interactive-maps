@@ -410,11 +410,12 @@ function openMap(id) {
 
 async function start() {
   // Foundry hands out (and renews) the session cookie with its pages; a missing or stale cookie –
-  // e.g. after the server restarted – gives the socket no session, so refresh it and retry once.
+  // e.g. after the server restarted – gives the socket no session, so fetch a new one and retry once.
+  // Only then: opening the join page logs a signed-in session out.
   let ok = false;
   for (let attempt = 0; attempt < 2 && !ok; attempt++) {
     try {
-      await fetch(`${ROOT}join`, { credentials: "same-origin", cache: "no-store" });
+      if (attempt > 0 || !cookie("session")) await fetch(`${ROOT}join`, { credentials: "same-origin", cache: "no-store" });
       await connect();
       ok = !!session?.sessionId;
     } catch {
