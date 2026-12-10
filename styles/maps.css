@@ -1032,3 +1032,53 @@ body.imaps-scene-active #ui-left #scene-controls {
   width: 12px;
   text-align: center;
 }
+.imaps-attr-access {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+.imaps-attr-access label {
+  flex: none;
+}
+.imaps-attr-access select {
+  flex: 1;
+}
+.imaps-attr-viewers {
+  margin: 4px 0;
+  padding: 4px 6px;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+}
+.imaps-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.imaps-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.imaps-chip a {
+  cursor: pointer;
+  opacity: 0.7;
+}
+.imaps-attr-viewers select {
+  width: 100%;
+}
+.imaps-attr-viewers .hint {
+  margin: 4px 0 0;
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+.imaps-attr-showlayers {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0;
+}

@@ -10,7 +10,7 @@ import {
   elevationHTML, parseXmlImport, toGPX, toKML
 } from "./lines.js";
 import { installAttributes, attrsHTML } from "./attributes.js";
-import { getPref, foldedLayers, setFoldedLayers } from "./prefs.js";
+import { getPref, foldedLayers, setFoldedLayers, liveViews } from "./prefs.js";
 
 const MOD = "interactive-maps";
 const SOCKET = `module.${MOD}`;
@@ -225,12 +225,36 @@ const host = {
     const data = TE().getDragEventData(ev);
     if (!data?.uuid) return null;
     const doc = await fromUuid(data.uuid);
-    return doc ? { uuid: data.uuid, name: doc.name, documentName: doc.documentName } : null;
+    return doc ? { uuid: data.uuid, name: doc.name, documentName: doc.documentName, type: doc.type } : null;
   },
   linkName: uuid => {
     const doc = fromUuidSync(uuid);
     if (!doc) return uuid;
     return doc.documentName === "JournalEntryPage" && doc.parent ? `${doc.parent.name}: ${doc.name}` : doc.name;
+  },
+  /** Does this user own (OWNER) any of these actors, or any actor inside these folders (or their subfolders)? */
+  ownsAny: uuids => {
+    const owned = game.actors.filter(a => a.testUserPermission(game.user, "OWNER"));
+    return uuids.some(uuid => {
+      const [kind, id] = String(uuid).split(".");
+      if (kind === "Actor") return owned.some(a => a.id === id);
+      if (kind !== "Folder") return false;
+      return owned.some(a => {
+        for (let f = a.folder; f; f = f.folder) if (f.id === id) return true;
+        return false;
+      });
+    });
+  },
+  /** Actor folders and actors the GM can pick as viewers. */
+  actorChoices: () => {
+    const path = f => (f.folder ? `${path(f.folder)} / ${f.name}` : f.name);
+    const folders = game.folders.filter(f => f.type === "Actor")
+      .map(f => ({ uuid: f.uuid, name: path(f), folder: true }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const actors = game.actors.contents
+      .map(a => ({ uuid: a.uuid, name: a.folder ? `${a.name} (${a.folder.name})` : a.name, folder: false }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return [...folders, ...actors];
   },
   journalList: () => game.journal.contents
     .filter(j => j.testUserPermission(game.user, "LIMITED"))
@@ -912,6 +936,7 @@ class MapView {
 
   isLayerShown(layer) {
     if (!isGM() && layer.hidden) return false;
+    if (this.forcedLayer(layer)) return true;
     if (this.editable) return layer.visible;
     return layer.visible ? !this.hiddenLocal.has(layer.id) : this.hiddenLocal.has(`show:${layer.id}`);
   }
@@ -2760,6 +2785,7 @@ export class MapEditor {
     }
 
     async _onPanelDrop(ev) {
+      if (await this._onAttrDrop(ev)) return;
       const v = this.view;
       if (!v?.selected || !ev.target.closest(".imaps-link-drop")) return;
       ev.preventDefault();
@@ -2855,7 +2881,12 @@ function openMapWindow(mapId) {
 
 installAttributes(MapView, MapEditor, {
   t: (k, d) => t(k, d), esc, randomID, L, isGM: () => isGM(), colors: DEFAULT_COLORS,
-  confirm: (title, html) => host.confirm(title, html)
+  confirm: (title, html) => host.confirm(title, html),
+  ownsAny: uuids => host.ownsAny?.(uuids) ?? false,
+  actorChoices: () => host.actorChoices?.() ?? [],
+  docName: uuid => host.linkName(uuid),
+  dropDoc: ev => host.dropDoc(ev),
+  notify: (type, msg) => host.notify(type, msg)
 });
 
 /* -------------------------------------------- */
@@ -3074,4 +3105,15 @@ Hooks.on("renderSceneConfig", (app, html) => {
   const target = root.querySelector('[data-tab="basics"] .form-group') ?? root.querySelector(".form-group");
   if (target) target.parentElement.insertBefore(group, target.nextSibling);
 });
+}
+
+/* Attributes shown to the owners of chosen characters: redraw when ownership or folders change. */
+for (const hook of ["createActor", "updateActor", "deleteActor", "updateFolder"]) {
+  Hooks.on(hook, (_doc, changes) => {
+    if (hook === "updateActor" && !("ownership" in (changes ?? {})) && !("folder" in (changes ?? {}))) return;
+    for (const view of [...liveViews]) {
+      if (!view.map?.getContainer()?.isConnected) liveViews.delete(view);
+      else view.renderFeatures();
+    }
+  });
 }

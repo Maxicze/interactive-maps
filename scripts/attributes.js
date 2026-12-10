@@ -7,7 +7,7 @@
  * objects without one keep their colours (or turn grey when "grey out the rest" is ticked), and each
  * value can be filtered out in the legend. Only choice attributes can colour the map.
  *
- * Map data:     map.attributes = [{ id, name, type, color, gmOnly, options: [{ id, name, color }] }]
+ * Map data:     map.attributes = [{ id, name, type, access: "all"|"gm"|"actors", viewers: [actor or folder uuids], showLayers, options: [{ id, name, color }] }]
  *               map.viewBy = attribute id the map opens coloured by (optional)
  * Object data:  feature.properties.attrs = { [attributeId]: "text" | optionId }
  */
@@ -41,9 +41,21 @@ export const isChoice = a => a?.type === "choice";
 
 import { getPref, setPref, liveViews } from "./prefs.js";
 
+/** Who sees an attribute: "all", "gm" or "actors" (owners of the chosen characters / folders). */
+export const accessOf = a => a?.access ?? (a?.gmOnly ? "gm" : "all");
+
+/** May this user see the attribute? The GM sees everything. */
+export function canSeeAttr(a) {
+  if (ctx.isGM()) return true;
+  const access = accessOf(a);
+  if (access === "gm") return false;
+  if (access === "actors") return !!ctx.ownsAny?.(a.viewers ?? []);
+  return true;
+}
+
 /** Attributes this user may see. */
 export function visibleAttrs(map) {
-  return (map?.attributes ?? []).filter(a => ctx.isGM() || !a.gmOnly);
+  return (map?.attributes ?? []).filter(canSeeAttr);
 }
 
 /** { key, label, color } of an object's value for one attribute, or null when it has none. */
@@ -90,6 +102,13 @@ const viewMethods = {
     if (val) return { color: val.color, dim: false };
     // objects without a value keep their own look unless "grey out the rest" is ticked
     return getPref("greyOut") ? { color: DIM, dim: true } : null;
+  },
+
+  /** While a filter with "show its layers" is on, layers holding objects with a value are shown. */
+  forcedLayer(layer) {
+    const a = this.viewByAttr();
+    if (!a?.showLayers) return false;
+    return layer.features.some(f => attrValue(a, f.properties));
   },
 
   setViewBy(id) {
@@ -205,9 +224,18 @@ const editorMethods = {
             <option value="text" ${!isChoice(a) ? "selected" : ""}>${esc(t("Attr.TypeText"))}</option>
             <option value="choice" ${a.type === "choice" ? "selected" : ""}>${esc(t("Attr.TypeChoice"))}</option>
           </select>
-          <a data-act="attr-gm" class="${a.gmOnly ? "warn" : ""}" title="${esc(a.gmOnly ? t("Attr.GMOnly") : t("Attr.ForEveryone"))}"><i class="fa-solid ${a.gmOnly ? "fa-user-secret" : "fa-users"}"></i></a>
           <a data-act="attr-delete" title="${esc(t("Attr.Delete"))}"><i class="fa-solid fa-trash"></i></a>
-        </div>${opts}</li>`;
+        </div>
+        <div class="imaps-attr-access">
+          <label>${esc(t("Attr.Access"))}</label>
+          <select data-attr-field="access">
+            ${["all", "gm", "actors"].map(k => `<option value="${k}" ${accessOf(a) === k ? "selected" : ""}>${esc(t(`Attr.Access_${k}`))}</option>`).join("")}
+          </select>
+        </div>
+        ${accessOf(a) === "actors" ? this._viewersHTML(a) : ""}
+        ${isChoice(a) ? `<label class="imaps-attr-showlayers" title="${esc(t("Attr.ShowLayersHint"))}">
+          <input type="checkbox" data-attr-field="showLayers" ${a.showLayers ? "checked" : ""}> ${esc(t("Attr.ShowLayers"))}</label>` : ""}
+        ${opts}</li>`;
     }).join("");
     return `
       <div class="imaps-help">${esc(t("Attr.Help"))}</div>
@@ -227,6 +255,45 @@ const editorMethods = {
         <button type="button" data-act="attr-add"><i class="fa-solid fa-plus"></i> ${esc(t("Attr.Add"))}</button>
       </div>
       <button type="button" data-act="attr-preset"><i class="fa-solid fa-chess-rook"></i> ${esc(t("Attr.PresetFactions"))}</button>`;
+  },
+
+  /** The characters / actor folders whose owners see an attribute. */
+  _viewersHTML(a) {
+    const viewers = a.viewers ?? [];
+    const choices = ctx.actorChoices?.() ?? [];
+    const icon = uuid => (uuid.startsWith("Folder.") ? "fa-solid fa-folder" : "fa-solid fa-user");
+    const opt = c => `<option value="${esc(c.uuid)}">${esc(c.name)}</option>`;
+    const free = choices.filter(c => !viewers.includes(c.uuid));
+    return `<div class="imaps-attr-viewers" data-viewers-drop>
+      <div class="imaps-chips">${viewers.map(uuid => `<span class="imaps-chip" data-uuid="${esc(uuid)}">
+          <i class="${icon(uuid)}"></i> ${esc(ctx.docName?.(uuid) ?? uuid)}
+          <a data-act="attr-viewer-del" title="${esc(t("Remove"))}"><i class="fa-solid fa-xmark"></i></a></span>`).join("")
+        || `<span class="muted">${esc(t("Attr.NoViewers"))}</span>`}</div>
+      ${choices.length ? `<select data-attr-field="viewer-add">
+        <option value="">${esc(t("Attr.AddViewer"))}</option>
+        ${free.some(c => c.folder) ? `<optgroup label="${esc(t("Attr.Folders"))}">${free.filter(c => c.folder).map(opt).join("")}</optgroup>` : ""}
+        ${free.some(c => !c.folder) ? `<optgroup label="${esc(t("Attr.Characters"))}">${free.filter(c => !c.folder).map(opt).join("")}</optgroup>` : ""}
+      </select>` : ""}
+      <p class="hint">${esc(t("Attr.ViewersHint"))}</p>
+    </div>`;
+  },
+
+  /** An actor or actor folder dropped on an attribute: its owners may see it. */
+  async _onAttrDrop(ev) {
+    const zone = ev.target.closest("[data-viewers-drop]");
+    if (!zone) return false;
+    ev.preventDefault();
+    const attr = this._attrData(zone);
+    const doc = await ctx.dropDoc?.(ev);
+    if (!attr || !doc) return true;
+    if (doc.documentName !== "Actor" && !(doc.documentName === "Folder" && doc.type === "Actor")) {
+      ctx.notify?.("warn", t("Attr.ViewersOnlyActors"));
+      return true;
+    }
+    attr.viewers ??= [];
+    if (!attr.viewers.includes(doc.uuid)) attr.viewers.push(doc.uuid);
+    this._attrsChanged();
+    return true;
   },
 
   /** Attribute fields in the Object tab. */
@@ -282,8 +349,8 @@ const editorMethods = {
       case "attr-preset":
         d.attributes.push(factionPreset());
         break;
-      case "attr-gm":
-        if (attr) attr.gmOnly = !attr.gmOnly;
+      case "attr-viewer-del":
+        if (attr) attr.viewers = (attr.viewers ?? []).filter(u => u !== a.closest("[data-uuid]")?.dataset.uuid);
         break;
       case "attr-delete": {
         if (!attr) return true;
@@ -364,6 +431,15 @@ const editorMethods = {
       // values of the other type no longer make sense
       for (const l of d.layers) for (const f of l.features) if (f.properties.attrs) delete f.properties.attrs[attr.id];
     } else if (field === "color") attr.color = el.value;
+    else if (field === "access") {
+      attr.access = el.value;
+      delete attr.gmOnly;
+      attr.viewers ??= [];
+    } else if (field === "viewer-add") {
+      if (!el.value) return true;
+      attr.viewers ??= [];
+      if (!attr.viewers.includes(el.value)) attr.viewers.push(el.value);
+    } else if (field === "showLayers") attr.showLayers = el.checked;
     else if (el.dataset.optField) {
       const o = (attr.options ?? []).find(x => x.id === el.closest("[data-opt]")?.dataset.opt);
       if (!o) return true;

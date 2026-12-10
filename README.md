@@ -18,7 +18,10 @@ uMap-style interactive maps directly inside Foundry VTT (v13).
   with coloured options (e.g. *Faction*: Camarilla / Anarchs / Sabbat – a ready-made Vampire preset is included).
   They show in the hover tooltip and popup. The *Filters* box on the map colours objects by a choice list and its
   legend filters values on and off; objects without a value turn grey (can be switched off).
-  The GM picks the view the map opens with; attributes can be GM-only.
+  The GM picks the view the map opens with. Each attribute can be seen by everyone, the GM only, or only the
+  players who own (Owner permission) chosen characters or any character in chosen actor folders – pick them from
+  a list or drag them from the sidebar. A choice list can also show, while its filter is on, every layer that holds
+  objects with a value, even layers that are switched off.
 - **Preferences** (fold-out under *Filters*, for all maps, saved in your browser): hover names and descriptions
   while viewing and while editing (off while editing by default), and greying out objects without a value.
 - Layers can be folded in the Layers tab (remembered per map).
