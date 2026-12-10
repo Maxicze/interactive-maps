@@ -409,12 +409,19 @@ function openMap(id) {
 /* ---------- start ---------- */
 
 async function start() {
-  try {
-    // Foundry hands out the session cookie with its pages; without one the socket gets no session.
-    if (!cookie("session")) await fetch(`${ROOT}join`, { credentials: "same-origin" });
-    await connect();
-    if (!session?.sessionId) throw new Error("no session");
-  } catch {
+  // Foundry hands out (and renews) the session cookie with its pages; a missing or stale cookie –
+  // e.g. after the server restarted – gives the socket no session, so refresh it and retry once.
+  let ok = false;
+  for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+    try {
+      await fetch(`${ROOT}join`, { credentials: "same-origin", cache: "no-store" });
+      await connect();
+      ok = !!session?.sessionId;
+    } catch {
+      ok = false;
+    }
+  }
+  if (!ok) {
     $("#imaps-app").innerHTML = `<div class="imaps-login"><form><h1>${esc(t("Title"))}</h1><p class="imaps-error">${esc(t("Web.WorldOffline"))}</p></form></div>`;
     return;
   }
